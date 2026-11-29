@@ -16,6 +16,7 @@
 #include <sstream>
 #include <iomanip>
 #include <map>
+#include <unordered_set>
 #include <algorithm>
 #include <cctype>
 
@@ -74,9 +75,14 @@ void ManagerView::setupUi() {
     // Header bar
     auto* headerFrame = new QFrame(this);
     headerFrame->setStyleSheet(
-        "QFrame {"
+        ".QFrame {"
         "  background-color: #FFFFFF;"
         "  border-bottom: 1px solid #D1D5DB;"
+        "}"
+        "QLabel {"
+        "  border: none;"
+        "  background: transparent;"
+        "  padding: 0px;"
         "}"
     );
     auto* headerLayout = new QHBoxLayout(headerFrame);
@@ -202,11 +208,15 @@ QWidget* ManagerView::buildCategoryTab() {
     // Right: form
     auto* rightFrame = new QFrame(page);
     rightFrame->setStyleSheet(
-        "QFrame {"
+        ".QFrame {"
         "  background-color: #FFFFFF;"
         "  border: 1px solid #D1D5DB;"
         "  border-radius: 4px;"
-        "  padding: 16px;"
+        "}"
+        "QLabel {"
+        "  border: none;"
+        "  background: transparent;"
+        "  padding: 0px;"
         "}"
     );
     auto* rightLayout = new QVBoxLayout(rightFrame);
@@ -402,10 +412,15 @@ QWidget* ManagerView::buildDiscountTab() {
     // Right column: special discount panel
     auto* rightFrame = new QFrame(page);
     rightFrame->setStyleSheet(
-        "QFrame {"
+        ".QFrame {"
         "  background-color: #FFFFFF;"
         "  border: 1px solid #D1D5DB;"
         "  border-radius: 4px;"
+        "}"
+        "QLabel {"
+        "  border: none;"
+        "  background: transparent;"
+        "  padding: 0px;"
         "}"
     );
     auto* rightLayout = new QVBoxLayout(rightFrame);
@@ -865,15 +880,52 @@ void ManagerView::showProductDialog(bool isEdit, const ProductInfo& existing) {
         return sp;
     };
 
-    auto* barcodeLE = makeLE(QString::fromStdString(existing.barcode));
-    barcodeLE->setReadOnly(isEdit); // barcode is immutable when editing
-    if (isEdit) barcodeLE->setStyleSheet(
-        "background-color: #F3F4F6; color: #6B7280; border: 1px solid #D1D5DB;"
-        "border-radius: 4px; padding: 6px 10px; font-size: 13px;"
-    );
-    auto* nameLE    = makeLE(QString::fromStdString(existing.name));
-    auto* acronymLE = makeLE(QString::fromStdString(existing.acronym));
-    auto* unitLE    = makeLE(QString::fromStdString(existing.unit));
+    auto getCategoryPrefix = [&](const QString& catName) -> int {
+        if (catName.contains("Dairy", Qt::CaseInsensitive)) return 10;
+        if (catName.contains("Bakery", Qt::CaseInsensitive) || catName.contains("Bread", Qt::CaseInsensitive)) return 20;
+        if (catName.contains("Grain", Qt::CaseInsensitive) || catName.contains("Rice", Qt::CaseInsensitive)) return 30;
+        if (catName.contains("Beverage", Qt::CaseInsensitive) || catName.contains("Drink", Qt::CaseInsensitive)) return 40;
+        if (catName.contains("Package", Qt::CaseInsensitive)) return 50;
+        if (catName.contains("Bulk", Qt::CaseInsensitive) || catName.contains("Staple", Qt::CaseInsensitive)) return 60;
+        for (int i = 0; i < static_cast<int>(m_categories.size()); ++i) {
+            if (m_categories[i].name.compare(catName, Qt::CaseInsensitive) == 0) {
+                return (i + 1) * 10;
+            }
+        }
+        return 70;
+    };
+
+    auto generateBarcodeForCategory = [&](const QString& catName) -> QString {
+        int prefix = getCategoryPrefix(catName);
+        std::unordered_set<std::string> existingCodes;
+        if (m_productService) {
+            for (const auto& p : m_productService->getAllProducts()) {
+                existingCodes.insert(p.barcode);
+            }
+        }
+        int minCode = prefix * 10000 + 1;
+        int maxCode = prefix * 10000 + 9999;
+        int highestCode = minCode - 1;
+        for (const auto& code : existingCodes) {
+            if (code.length() == 6) {
+                bool allDigits = true;
+                for (char ch : code) {
+                    if (ch < '0' || ch > '9') { allDigits = false; break; }
+                }
+                if (allDigits) {
+                    int val = std::atoi(code.c_str());
+                    if (val >= minCode && val <= maxCode && val > highestCode) {
+                        highestCode = val;
+                    }
+                }
+            }
+        }
+        int nextCode = highestCode + 1;
+        while (existingCodes.find(std::to_string(nextCode)) != existingCodes.end() && nextCode <= maxCode) {
+            nextCode++;
+        }
+        return QString("%1").arg(nextCode, 6, 10, QChar('0'));
+    };
 
     // Category combo
     auto* catCombo = new QComboBox(&dlg);
@@ -890,13 +942,61 @@ void ManagerView::showProductDialog(bool isEdit, const ProductInfo& existing) {
     }
     catCombo->setCurrentIndex(catIdx);
 
+    QString initialBarcode = QString::fromStdString(existing.barcode);
+    if (!isEdit && initialBarcode.isEmpty()) {
+        initialBarcode = generateBarcodeForCategory(catCombo->currentText());
+    }
+
+    auto* barcodeLE = makeLE(initialBarcode);
+    barcodeLE->setReadOnly(isEdit); // barcode is immutable when editing
+    if (isEdit) barcodeLE->setStyleSheet(
+        "background-color: #F3F4F6; color: #6B7280; border: 1px solid #D1D5DB;"
+        "border-radius: 4px; padding: 6px 10px; font-size: 13px;"
+    );
+
+    auto* barcodeRow = new QWidget(&dlg);
+    auto* barcodeLayout = new QHBoxLayout(barcodeRow);
+    barcodeLayout->setContentsMargins(0, 0, 0, 0);
+    barcodeLayout->setSpacing(8);
+    barcodeLayout->addWidget(barcodeLE, 1);
+
+    if (!isEdit) {
+        auto* genBtn = new QPushButton("⚡ Auto-Generate", barcodeRow);
+        genBtn->setCursor(Qt::PointingHandCursor);
+        genBtn->setStyleSheet(
+            "QPushButton {"
+            "  background-color: #EFF6FF;"
+            "  color: #1E3A5F;"
+            "  border: 1px solid #93C5FD;"
+            "  font-weight: 600;"
+            "  font-size: 12px;"
+            "  padding: 6px 12px;"
+            "  border-radius: 4px;"
+            "}"
+            "QPushButton:hover { background-color: #DBEAFE; }"
+        );
+        connect(genBtn, &QPushButton::clicked, [&]() {
+            barcodeLE->setText(generateBarcodeForCategory(catCombo->currentText()));
+        });
+        barcodeLayout->addWidget(genBtn);
+
+        // Link barcode directly to category: automatically re-generate matching barcode when category changes
+        connect(catCombo, &QComboBox::currentTextChanged, [&](const QString& newCat) {
+            barcodeLE->setText(generateBarcodeForCategory(newCat));
+        });
+    }
+
+    auto* nameLE    = makeLE(QString::fromStdString(existing.name));
+    auto* acronymLE = makeLE(QString::fromStdString(existing.acronym));
+    auto* unitLE    = makeLE(QString::fromStdString(existing.unit));
+
     auto* priceSpin   = makeDSpin(existing.unitPrice,       0.0, 999999.0);
     auto* taxSpin     = makeDSpin(existing.taxRate * 100.0, 0.0, 100.0);
     taxSpin->setSuffix(" %");
     auto* discSpin    = makeDSpin(existing.discountPerUnit, 0.0, 999999.0);
     auto* stockSpin   = makeISpin(existing.availableQuantity);
 
-    form->addRow("Barcode (6-digit) *:", barcodeLE);
+    form->addRow("Barcode (6-digit) *:", barcodeRow);
     form->addRow("Product Name *:",      nameLE);
     form->addRow("Acronym (max 8) *:",   acronymLE);
     form->addRow("Category:",            catCombo);
@@ -950,25 +1050,22 @@ void ManagerView::showProductDialog(bool isEdit, const ProductInfo& existing) {
         updated.availableQuantity = stockSpin->value();
         updated.id              = existing.id;
 
-        // updateProductStock covers stock changes; full product add/edit
-        // is not yet part of IProductService interface (Eman's backend responsibility).
-        // For now we update stock (which IS in the interface) and show info about the rest.
         std::string err;
         if (m_productService) {
             if (!isEdit) {
-                QMessageBox::information(this, "Add Product – Backend Pending",
-                    "Adding a completely new product to the catalog requires Eman's "
-                    "product management backend integration.\n\n"
-                    "The product form has been designed and is ready to pass data "
-                    "to addOrUpdateProduct() once that interface is available.\n\n"
-                    "Stock updates for existing products work now.");
-                dlg.accept();
-                return;
-            }
-            // For edit: update stock which IS available
-            if (!m_productService->updateProductStock(updated.barcode, updated.availableQuantity, &err)) {
-                msgLabel->setText(QString::fromStdString(err));
-                return;
+                if (existing.id <= 0) {
+                    updated.id = static_cast<int>(m_productService->getAllProducts().size()) + 101;
+                }
+                if (!m_productService->addProduct(updated, &err)) {
+                    msgLabel->setText(err.empty() ? "Failed to add product to catalog." : QString::fromStdString(err));
+                    return;
+                }
+            } else {
+                // For edit: update stock which IS available
+                if (!m_productService->updateProductStock(updated.barcode, updated.availableQuantity, &err)) {
+                    msgLabel->setText(QString::fromStdString(err));
+                    return;
+                }
             }
         }
         dlg.accept();
@@ -976,7 +1073,7 @@ void ManagerView::showProductDialog(bool isEdit, const ProductInfo& existing) {
         QMessageBox::information(this, isEdit ? "Product Updated" : "Product Added",
             isEdit ?
             QString("Stock for '%1' updated to %2.").arg(name).arg(stockSpin->value()) :
-            QString("Product entry recorded."));
+            QString("Product '%1' (Barcode: %2) successfully added and saved to catalog.").arg(name).arg(barcode));
     });
     connect(btns, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
     dlg.exec();

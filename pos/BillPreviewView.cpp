@@ -57,14 +57,19 @@ void BillPreviewView::setupUi() {
     // Empty state card
     m_emptyStateFrame = new QFrame(this);
     m_emptyStateFrame->setStyleSheet(
-        "QFrame {"
+        ".QFrame {"
         "  background-color: #FFFFFF;"
         "  border: 1px solid #D1D5DB;"
         "  border-radius: 4px;"
-        "  padding: 40px;"
+        "}"
+        "QLabel {"
+        "  border: none;"
+        "  background: transparent;"
+        "  padding: 0px;"
         "}"
     );
     auto* emptyLayout = new QVBoxLayout(m_emptyStateFrame);
+    emptyLayout->setContentsMargins(40, 40, 40, 40);
     emptyLayout->setSpacing(16);
     emptyLayout->setAlignment(Qt::AlignCenter);
 
@@ -99,10 +104,15 @@ void BillPreviewView::setupUi() {
     // Invoice Container Frame (Paper Style)
     m_invoiceFrame = new QFrame(this);
     m_invoiceFrame->setStyleSheet(
-        "QFrame {"
+        ".QFrame {"
         "  background-color: #FFFFFF;"
         "  border: 1px solid #D1D5DB;"
         "  border-radius: 4px;"
+        "}"
+        "QLabel {"
+        "  border: none;"
+        "  background: transparent;"
+        "  padding: 0px;"
         "}"
     );
     auto* invoiceLayout = new QVBoxLayout(m_invoiceFrame);

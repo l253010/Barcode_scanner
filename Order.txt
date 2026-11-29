@@ -1,3 +1,12 @@
-56850395|Ali Khan|2026-11-21 18:03:09|Completed|Cash|Paid|1100.00
-78530746|Sara Ahmed|2026-11-21 18:03:09|Completed|Card|Paid|800.00
-14809721|Hina Malik|2026-11-21 18:03:09|Cancelled|Online|Unpaid|0.00
+10010001|Ahmed Khan|2026-11-28 10:15:30|Completed|Cash|Paid|10.63
+10010002|Fatima Noor|2026-11-28 11:42:15|Completed|Card|Paid|17.58
+10010003|Bilal Tariq|2026-11-28 14:20:00|Completed|Online|Paid|23.75
+10010004|Zainab Bibi|2026-11-28 16:05:45|Completed|Cash|Paid|6.38
+10010005|Hamza Ali|2026-11-29 09:30:10|Completed|Card|Paid|14.99
+10010006|Ayesha Malik|2026-11-29 11:10:22|Completed|Online|Paid|31.50
+10010007|Usman Javed|2026-11-29 13:45:00|Completed|Cash|Paid|12.80
+10010008|Maryam Siddiqui|2026-11-29 15:15:33|Confirmed|Card|Partial|25.00
+10010009|Omer Farooq|2026-11-29 16:50:12|Confirmed|Cash|Unpaid|18.50
+10010010|Walk-in Customer|2026-11-29 17:35:40|Cancelled|Cash|Unpaid|0.00
+97039077|Walk-in Customer|2026-11-29 18:31:40|Completed|Cash|Paid|11.55
+14667674|Walk-in Customer|2026-11-29 18:59:55|Completed|Cash|Paid|105.00

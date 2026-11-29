@@ -143,6 +143,11 @@ target_link_libraries(pos_app PRIVATE
     Qt6::Widgets
 )
 
+# On Windows, link gdiplus (used by BarcodeDecoder)
+if(WIN32)
+    target_link_libraries(pos_app PRIVATE gdiplus)
+endif()
+
 # Link OpenCV if available
 if(OpenCV_FOUND)
     target_include_directories(pos_app PRIVATE ${OpenCV_INCLUDE_DIRS})
@@ -156,10 +161,13 @@ if(WIN32)
     )
 endif()
 
-# Copy Product.txt alongside the executable so the application finds it at runtime
+# Copy runtime data files alongside the executable so the application finds them at runtime
 add_custom_command(TARGET pos_app POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
     "${CMAKE_CURRENT_SOURCE_DIR}/product_module/Product.txt"
     "$<TARGET_FILE_DIR:pos_app>/Product.txt"
-    COMMENT "Copying Product.txt to output directory"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "${CMAKE_CURRENT_SOURCE_DIR}/BillDetail.txt"
+    "$<TARGET_FILE_DIR:pos_app>/BillDetail.txt"
+    COMMENT "Copying data files to output directory"
 )

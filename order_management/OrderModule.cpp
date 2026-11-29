@@ -6,9 +6,52 @@
 #include <cstdlib>
 #include <ctime>
 
-const string ORDER_FILE = "Order.txt";
-const string DETAIL_FILE = "OrderDetail.txt";
-const string BILL_FILE = "Bill.txt";
+static string resolveOrderFilePath(const string& filename) {
+    ifstream f(filename.c_str());
+    if (f.good()) {
+        f.close();
+        return filename;
+    }
+    f.close();
+
+    string parentPath = "../" + filename;
+    ifstream fp(parentPath.c_str());
+    if (fp.good()) {
+        fp.close();
+        return parentPath;
+    }
+    fp.close();
+
+    string grandParentPath = "../../" + filename;
+    ifstream fgp(grandParentPath.c_str());
+    if (fgp.good()) {
+        fgp.close();
+        return grandParentPath;
+    }
+    fgp.close();
+
+    return filename;
+}
+
+static string getOrderFilePath() {
+    static string path = resolveOrderFilePath("Order.txt");
+    return path;
+}
+
+static string getDetailFilePath() {
+    static string path = resolveOrderFilePath("OrderDetail.txt");
+    return path;
+}
+
+static string getBillFilePath() {
+    static string path = resolveOrderFilePath("Bill.txt");
+    return path;
+}
+
+static string getBillDetailFilePath() {
+    static string path = resolveOrderFilePath("BillDetail.txt");
+    return path;
+}
 
 static OrderRecord orders[MAX_ORDERS];
 static int orderCount = 0;
@@ -18,6 +61,9 @@ static int detailCount = 0;
 
 static BillRecord bills[MAX_BILLS];
 static int billCount = 0;
+
+static BillDetailRecord billDetails[MAX_BILL_DETAILS];
+static int billDetailCount = 0;
 
 static bool seeded = false;
 
@@ -72,7 +118,7 @@ static int randomEightDigit() {
 
 static void loadOrders() {
     orderCount = 0;
-    ifstream file(ORDER_FILE.c_str());
+    ifstream file(getOrderFilePath().c_str());
     string line;
     while (orderCount < MAX_ORDERS && getline(file, line)) {
         removeCarriageReturn(line);
@@ -99,7 +145,7 @@ static void loadOrders() {
 }
 
 static void saveOrders() {
-    ofstream file(ORDER_FILE.c_str());
+    ofstream file(getOrderFilePath().c_str());
     file << fixed << setprecision(2);
     for (int i = 0; i < orderCount; i++) {
         file << orders[i].orderId << "|"
@@ -115,7 +161,7 @@ static void saveOrders() {
 
 static void loadDetails() {
     detailCount = 0;
-    ifstream file(DETAIL_FILE.c_str());
+    ifstream file(getDetailFilePath().c_str());
     string line;
     while (detailCount < MAX_DETAILS && getline(file, line)) {
         removeCarriageReturn(line);
@@ -136,7 +182,7 @@ static void loadDetails() {
 }
 
 static void saveDetails() {
-    ofstream file(DETAIL_FILE.c_str());
+    ofstream file(getDetailFilePath().c_str());
     for (int i = 0; i < detailCount; i++) {
         file << details[i].orderId << "|"
              << details[i].productId << "|"
@@ -148,7 +194,7 @@ static void saveDetails() {
 
 static void loadBills() {
     billCount = 0;
-    ifstream file(BILL_FILE.c_str());
+    ifstream file(getBillFilePath().c_str());
     string line;
     while (billCount < MAX_BILLS && getline(file, line)) {
         removeCarriageReturn(line);
@@ -182,7 +228,7 @@ static void loadBills() {
 }
 
 static void saveBills() {
-    ofstream file(BILL_FILE.c_str());
+    ofstream file(getBillFilePath().c_str());
     file << fixed << setprecision(2);
     for (int i = 0; i < billCount; i++) {
         file << bills[i].billId << "|"
@@ -195,6 +241,49 @@ static void saveBills() {
              << bills[i].changeReturned << "|"
              << bills[i].paymentMethod << "|"
              << bills[i].paymentStatus << endl;
+    }
+    file.close();
+}
+
+static void loadBillDetails() {
+    billDetailCount = 0;
+    ifstream file(getBillDetailFilePath().c_str());
+    if (!file.is_open()) {
+        file.open("billdetail.txt");
+    }
+    string line;
+    while (billDetailCount < MAX_BILL_DETAILS && getline(file, line)) {
+        removeCarriageReturn(line);
+        if (line.length() == 0) continue;
+        stringstream ss(line);
+        string idText, productId, barcode, quantityText, priceText, subtotalText;
+        getline(ss, idText, '|');
+        getline(ss, productId, '|');
+        getline(ss, barcode, '|');
+        getline(ss, quantityText, '|');
+        getline(ss, priceText, '|');
+        getline(ss, subtotalText, '|');
+        billDetails[billDetailCount].billId = atoi(idText.c_str());
+        billDetails[billDetailCount].productId = productId;
+        billDetails[billDetailCount].barcode = barcode;
+        billDetails[billDetailCount].quantity = atoi(quantityText.c_str());
+        billDetails[billDetailCount].unitPrice = priceText.empty() ? 0.0 : atof(priceText.c_str());
+        billDetails[billDetailCount].subtotal = subtotalText.empty() ? (billDetails[billDetailCount].unitPrice * billDetails[billDetailCount].quantity) : atof(subtotalText.c_str());
+        billDetailCount++;
+    }
+    file.close();
+}
+
+static void saveBillDetails() {
+    ofstream file(getBillDetailFilePath().c_str());
+    file << fixed << setprecision(2);
+    for (int i = 0; i < billDetailCount; i++) {
+        file << billDetails[i].billId << "|"
+             << billDetails[i].productId << "|"
+             << billDetails[i].barcode << "|"
+             << billDetails[i].quantity << "|"
+             << billDetails[i].unitPrice << "|"
+             << billDetails[i].subtotal << endl;
     }
     file.close();
 }
@@ -432,7 +521,8 @@ int createBill(int orderId, double subtotal, double discount, double amountPaid,
     if (orders[orderIndex].status == "Cancelled" || orders[orderIndex].status == "Completed") return -1;
 
     OrderDetailRecord items[MAX_ITEMS_PER_ORDER];
-    if (getOrderDetails(orderId, items, MAX_ITEMS_PER_ORDER) == 0) return -1;
+    int itemCount = getOrderDetails(orderId, items, MAX_ITEMS_PER_ORDER);
+    if (itemCount == 0) return -1;
 
     loadBills();
     if (findBillIndexByOrder(orderId) != -1) return -1;
@@ -454,6 +544,22 @@ int createBill(int orderId, double subtotal, double discount, double amountPaid,
 
     applyPaymentToBillAndOrder(index);
     saveBills();
+
+    // Record bill items into BillDetail.txt
+    loadBillDetails();
+    for (int i = 0; i < itemCount; i++) {
+        if (billDetailCount < MAX_BILL_DETAILS) {
+            billDetails[billDetailCount].billId = billId;
+            billDetails[billDetailCount].productId = items[i].productId;
+            billDetails[billDetailCount].barcode = items[i].barcode;
+            billDetails[billDetailCount].quantity = items[i].quantity;
+            billDetails[billDetailCount].unitPrice = 0.0;
+            billDetails[billDetailCount].subtotal = 0.0;
+            billDetailCount++;
+        }
+    }
+    saveBillDetails();
+
     return billId;
 }
 
@@ -485,6 +591,44 @@ bool findBillByOrder(int orderId, BillRecord &result) {
     if (index == -1) return false;
     result = bills[index];
     return true;
+}
+
+bool addBillDetail(int billId, string productId, string barcode, int quantity, double unitPrice, double subtotal) {
+    if (billId <= 0 || quantity <= 0) return false;
+    loadBillDetails();
+    if (billDetailCount >= MAX_BILL_DETAILS) return false;
+
+    for (int i = 0; i < billDetailCount; i++) {
+        if (billDetails[i].billId == billId && (billDetails[i].productId == productId || billDetails[i].barcode == barcode)) {
+            billDetails[i].quantity = quantity;
+            if (unitPrice > 0.0) billDetails[i].unitPrice = unitPrice;
+            billDetails[i].subtotal = (subtotal > 0.0 ? subtotal : (billDetails[i].unitPrice * quantity));
+            saveBillDetails();
+            return true;
+        }
+    }
+
+    billDetails[billDetailCount].billId = billId;
+    billDetails[billDetailCount].productId = productId;
+    billDetails[billDetailCount].barcode = barcode;
+    billDetails[billDetailCount].quantity = quantity;
+    billDetails[billDetailCount].unitPrice = unitPrice;
+    billDetails[billDetailCount].subtotal = (subtotal > 0.0 ? subtotal : (unitPrice * quantity));
+    billDetailCount++;
+    saveBillDetails();
+    return true;
+}
+
+int getBillDetails(int billId, BillDetailRecord result[], int maxCount) {
+    loadBillDetails();
+    int found = 0;
+    for (int i = 0; i < billDetailCount; i++) {
+        if (billDetails[i].billId == billId && found < maxCount) {
+            result[found] = billDetails[i];
+            found++;
+        }
+    }
+    return found;
 }
 
 void printOrder(int orderId) {
@@ -534,6 +678,22 @@ void printBill(int billId) {
     cout << "Change         : " << bill.changeReturned << endl;
     cout << "Payment Method : " << bill.paymentMethod << endl;
     cout << "Payment Status : " << bill.paymentStatus << endl;
+
+    BillDetailRecord bitems[MAX_ITEMS_PER_ORDER];
+    int bcount = getBillDetails(billId, bitems, MAX_ITEMS_PER_ORDER);
+    if (bcount > 0) {
+        cout << "Items:" << endl;
+        for (int i = 0; i < bcount; i++) {
+            cout << "  Product " << bitems[i].productId
+                 << "  Barcode " << bitems[i].barcode
+                 << "  Qty " << bitems[i].quantity;
+            if (bitems[i].unitPrice > 0.0) {
+                cout << "  Price " << bitems[i].unitPrice
+                     << "  Subtotal " << bitems[i].subtotal;
+            }
+            cout << endl;
+        }
+    }
     cout << "=====================================" << endl;
 }
 
@@ -549,10 +709,16 @@ void listAllOrders() {
 }
 
 void clearAllFiles() {
-    ofstream orderFile(ORDER_FILE.c_str());
+    ofstream orderFile(getOrderFilePath().c_str());
     orderFile.close();
-    ofstream detailFile(DETAIL_FILE.c_str());
+    ofstream detailFile(getDetailFilePath().c_str());
     detailFile.close();
-    ofstream billFile(BILL_FILE.c_str());
+    ofstream billFile(getBillFilePath().c_str());
     billFile.close();
+    ofstream billDetailFile(getBillDetailFilePath().c_str());
+    billDetailFile.close();
+    orderCount = 0;
+    detailCount = 0;
+    billCount = 0;
+    billDetailCount = 0;
 }

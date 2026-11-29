@@ -34,7 +34,9 @@ static void closeCamera(cv::VideoCapture& cap, const ScanOptions& options) {
         cap.release();
     }
     if (options.showPreview) {
-        cv::destroyWindow(options.windowTitle);
+        try {
+            cv::destroyWindow(options.windowTitle);
+        } catch (...) {}
         cv::waitKey(1); // Flush Win32 window message loop
     }
 }
@@ -107,7 +109,7 @@ static void drawOverlay(cv::Mat& frame,
     }
 
     // Bottom banner info (ESC instructions and timeout)
-    std::string footer = "Press [ESC] to Cancel";
+    std::string footer = "Press [ESC] or click [X] to Close";
     if (secondsRemaining >= 0) {
         footer += "  |  Timeout in " + std::to_string(secondsRemaining) + "s";
     }
@@ -212,9 +214,21 @@ ScanOutcome scanBarcodeFromCamera(const ScanOptions& options) {
                 closeCamera(cap, options);
                 return { false, "", "Camera Error: Failed to capture video frames from camera device." };
             }
-            if (cv::waitKey(15) == 27) {
+            int k = cv::waitKey(15);
+            if (k == 27) {
                 closeCamera(cap, options);
                 return { false, "", "Scan Cancelled: Scanning was aborted by user." };
+            }
+            if (options.showPreview) {
+                try {
+                    if (cv::getWindowProperty(options.windowTitle, cv::WND_PROP_VISIBLE) < 1.0) {
+                        closeCamera(cap, options);
+                        return { false, "", "Scan Cancelled: Camera closed by user." };
+                    }
+                } catch (...) {
+                    closeCamera(cap, options);
+                    return { false, "", "Scan Cancelled: Camera closed by user." };
+                }
             }
             continue;
         }
@@ -282,15 +296,41 @@ ScanOutcome scanBarcodeFromCamera(const ScanOptions& options) {
 
         // Display live preview window
         if (options.showPreview) {
+            try {
+                if (cv::getWindowProperty(options.windowTitle, cv::WND_PROP_VISIBLE) < 1.0) {
+                    closeCamera(cap, options);
+                    return { false, "", "Scan Cancelled: Camera closed by user." };
+                }
+            } catch (...) {
+                closeCamera(cap, options);
+                return { false, "", "Scan Cancelled: Camera closed by user." };
+            }
+
             int secondsRemaining = (options.timeoutSeconds > 0) ?
                 static_cast<int>(options.timeoutSeconds - elapsed) : -1;
             drawOverlay(frame, candidateCode, consecutiveMatches, targetMatches, secondsRemaining, lastValidationError, false);
-            cv::imshow(options.windowTitle, frame);
+
+            try {
+                cv::imshow(options.windowTitle, frame);
+            } catch (...) {
+                closeCamera(cap, options);
+                return { false, "", "Scan Cancelled: Camera closed by user." };
+            }
 
             int key = cv::waitKey(15);
             if (key == 27) { // 27 = ESC key
                 closeCamera(cap, options);
                 return { false, "", "Scan Cancelled: Scanning was aborted by user." };
+            }
+
+            try {
+                if (cv::getWindowProperty(options.windowTitle, cv::WND_PROP_VISIBLE) < 1.0) {
+                    closeCamera(cap, options);
+                    return { false, "", "Scan Cancelled: Camera closed by user." };
+                }
+            } catch (...) {
+                closeCamera(cap, options);
+                return { false, "", "Scan Cancelled: Camera closed by user." };
             }
         } else {
             int key = cv::waitKey(1);

@@ -100,6 +100,7 @@ public:
     virtual bool findProductById(int id, ProductInfo& outProduct) = 0;
     virtual std::vector<ProductInfo> getAllProducts() = 0;
     virtual bool updateProductStock(const std::string& barcode, int newStock, std::string* errorMsg = nullptr) = 0;
+    virtual bool addProduct(const ProductInfo& product, std::string* errorMsg = nullptr) = 0;
 };
 
 class IBillingService {

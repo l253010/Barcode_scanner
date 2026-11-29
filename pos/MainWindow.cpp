@@ -13,6 +13,7 @@
 #include <QFrame>
 #include <QApplication>
 #include <QMessageBox>
+#include <QCloseEvent>
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     m_mockService = std::make_unique<MockDataService>();
@@ -35,6 +36,11 @@ void MainWindow::setupUi() {
         "QWidget {"
         "  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;"
         "  color: #1F2937;"
+        "}"
+        "QLabel {"
+        "  border: none;"
+        "  background: transparent;"
+        "  padding: 0px;"
         "}"
         "QLineEdit {"
         "  background-color: #FFFFFF !important;"
@@ -113,7 +119,7 @@ void MainWindow::setupUi() {
     auto* sidebarFrame = new QFrame(centralWidget);
     sidebarFrame->setFixedWidth(240);
     sidebarFrame->setStyleSheet(
-        "QFrame {"
+        ".QFrame {"
         "  background-color: #FFFFFF;"
         "  border-right: 1px solid #D1D5DB;"
         "}"
@@ -124,7 +130,7 @@ void MainWindow::setupUi() {
 
     // Brand Header in Sidebar
     auto* brandBox = new QFrame(sidebarFrame);
-    brandBox->setStyleSheet("background-color: #1E3A5F; padding: 18px 16px; border: none;");
+    brandBox->setStyleSheet(".QFrame { background-color: #1E3A5F; border: none; }");
     auto* brandLayout = new QVBoxLayout(brandBox);
     brandLayout->setContentsMargins(16, 16, 16, 16);
     brandLayout->setSpacing(4);
@@ -302,16 +308,40 @@ void MainWindow::onPaymentCompleted(const BillInfo& updatedBill) {
 
     // Persist finalized transaction into Jav's OrderModule (Order.txt, OrderDetail.txt, Bill.txt)
     std::string method = updatedBill.paymentMode;
-    if (method != "Cash" && method != "Card" && method != "Online") {
+    if (method == "Wallet") {
+        method = "Online";
+    } else if (method != "Cash" && method != "Card" && method != "Online") {
         method = "Cash";
     }
-    int ordId = createOrder(updatedBill.customerName, method);
+
+    int ordId = 0;
+    try {
+        if (!updatedBill.orderId.empty() && updatedBill.orderId.find("ORD-") == std::string::npos) {
+            ordId = std::stoi(updatedBill.orderId);
+        }
+    } catch (...) {
+        ordId = 0;
+    }
+
+    if (ordId <= 0) {
+        ordId = createOrder(updatedBill.customerName, method);
+    } else {
+        updatePayment(ordId, method, "Paid");
+    }
+
     if (ordId > 0) {
         for (const auto& item : updatedBill.items) {
             std::string prodId = item.product.acronym.empty() ? ("PRD-" + std::to_string(item.product.id)) : item.product.acronym;
             addOrderDetail(ordId, prodId, item.product.barcode, item.quantity);
         }
-        createBill(ordId, updatedBill.totalWithoutTax, updatedBill.totalDiscount, updatedBill.amountTendered, method);
+        double subtotal = updatedBill.totalPayable + updatedBill.totalDiscount;
+        int bId = createBill(ordId, subtotal, updatedBill.totalDiscount, updatedBill.amountTendered, method);
+        if (bId > 0) {
+            for (const auto& item : updatedBill.items) {
+                std::string prodId = item.product.acronym.empty() ? ("PRD-" + std::to_string(item.product.id)) : item.product.acronym;
+                addBillDetail(bId, prodId, item.product.barcode, item.quantity, item.product.unitPrice, item.getSubtotal());
+            }
+        }
     }
 
     m_billView->loadBill(updatedBill);
@@ -321,4 +351,9 @@ void MainWindow::onPaymentCompleted(const BillInfo& updatedBill) {
 
 void MainWindow::onAddProductToCartRequested(const ProductInfo& product) {
     m_cashierView->addProductToOrder(product, 1);
+}
+
+void MainWindow::closeEvent(QCloseEvent* event) {
+    event->accept();
+    QApplication::quit();
 }

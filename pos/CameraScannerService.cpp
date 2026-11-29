@@ -30,7 +30,7 @@ BarcodeScanResult CameraScannerService::captureAndScan() {
     m_scanning = true;
     ScanOptions options;
     options.cameraIndex = 0;
-    options.timeoutSeconds = 20;
+    options.timeoutSeconds = 0; // 0 = continuous scanning without automatic timeout
     options.confirmationFrames = 2; // Fast 2-frame confirmation
     options.showPreview = true;
     options.windowTitle = "POS Optical Scanner - Live Barcode Camera (ESC to Cancel)";
