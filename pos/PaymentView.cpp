@@ -51,14 +51,19 @@ void PaymentView::setupUi() {
     // Empty state card
     m_emptyStateFrame = new QFrame(this);
     m_emptyStateFrame->setStyleSheet(
-        "QFrame {"
+        ".QFrame {"
         "  background-color: #FFFFFF;"
         "  border: 1px solid #D1D5DB;"
         "  border-radius: 4px;"
-        "  padding: 40px;"
+        "}"
+        "QLabel {"
+        "  border: none;"
+        "  background: transparent;"
+        "  padding: 0px;"
         "}"
     );
     auto* emptyLayout = new QVBoxLayout(m_emptyStateFrame);
+    emptyLayout->setContentsMargins(40, 40, 40, 40);
     emptyLayout->setSpacing(16);
     emptyLayout->setAlignment(Qt::AlignCenter);
 
@@ -93,10 +98,15 @@ void PaymentView::setupUi() {
     // Order Overview Banner
     m_overviewFrame = new QFrame(this);
     m_overviewFrame->setStyleSheet(
-        "QFrame {"
+        ".QFrame {"
         "  background-color: #FFFFFF;"
         "  border: 1px solid #D1D5DB;"
         "  border-radius: 4px;"
+        "}"
+        "QLabel {"
+        "  border: none;"
+        "  background: transparent;"
+        "  padding: 0px;"
         "}"
     );
     auto* overviewLayout = new QHBoxLayout(m_overviewFrame);
@@ -128,10 +138,15 @@ void PaymentView::setupUi() {
     // Payment Mode Selection Card
     m_modeFrame = new QFrame(this);
     m_modeFrame->setStyleSheet(
-        "QFrame {"
+        ".QFrame {"
         "  background-color: #FFFFFF;"
         "  border: 1px solid #D1D5DB;"
         "  border-radius: 4px;"
+        "}"
+        "QLabel {"
+        "  border: none;"
+        "  background: transparent;"
+        "  padding: 0px;"
         "}"
     );
     auto* modeLayout = new QVBoxLayout(m_modeFrame);

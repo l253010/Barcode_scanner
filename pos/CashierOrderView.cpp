@@ -67,9 +67,14 @@ void CashierOrderView::setupUi() {
     // Header Frame
     auto* headerFrame = new QFrame(this);
     headerFrame->setStyleSheet(
-        "QFrame {"
+        ".QFrame {"
         "  background-color: #FFFFFF;"
         "  border-bottom: 1px solid #D1D5DB;"
+        "}"
+        "QLabel {"
+        "  border: none;"
+        "  background: transparent;"
+        "  padding: 0px;"
         "}"
     );
     auto* headerLayout = new QHBoxLayout(headerFrame);
@@ -128,7 +133,8 @@ QWidget* CashierOrderView::buildDashboardTab() {
     // Top Status Banner
     auto* bannerFrame = new QFrame(page);
     bannerFrame->setStyleSheet(
-        "QFrame { background-color: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 6px; padding: 14px; }");
+        ".QFrame { background-color: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 6px; }"
+        "QLabel { border: none; background: transparent; padding: 0px; }");
     auto* bannerLayout = new QHBoxLayout(bannerFrame);
     bannerLayout->setContentsMargins(16, 12, 16, 12);
 
@@ -136,9 +142,9 @@ QWidget* CashierOrderView::buildDashboardTab() {
         auto* box = new QVBoxLayout();
         box->setSpacing(2);
         auto* l = new QLabel(label, parent);
-        l->setStyleSheet("font-size: 12px; color: #6B7280; font-weight: 500;");
+        l->setStyleSheet("font-size: 12px; color: #6B7280; font-weight: 500; border: none; background: transparent; padding: 0px;");
         valLabel = new QLabel(initVal, parent);
-        valLabel->setStyleSheet("font-size: 18px; font-weight: bold; color: #1E3A5F;");
+        valLabel->setStyleSheet("font-size: 18px; font-weight: bold; color: #1E3A5F; border: none; background: transparent; padding: 0px;");
         box->addWidget(l);
         box->addWidget(valLabel);
         return box;
@@ -148,7 +154,7 @@ QWidget* CashierOrderView::buildDashboardTab() {
     bannerLayout->addSpacing(30);
     bannerLayout->addLayout(makeMetric("Orders On Hold:", m_dashHeldCountLabel, "0 held", bannerFrame));
     bannerLayout->addSpacing(30);
-    bannerLayout->addLayout(makeMetric("Catalog Products:", m_dashCatalogCountLabel, "10 items", bannerFrame));
+    bannerLayout->addLayout(makeMetric("Catalog Products:", m_dashCatalogCountLabel, "25 items", bannerFrame));
     bannerLayout->addStretch();
 
     mainLayout->addWidget(bannerFrame);
@@ -161,15 +167,28 @@ QWidget* CashierOrderView::buildDashboardTab() {
                            const QString& color, auto onClick) {
         auto* card = new QFrame(this);
         card->setStyleSheet(
-            "QFrame { background-color: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 6px; padding: 16px; }");
+            ".QFrame {"
+            "  background-color: #FFFFFF;"
+            "  border: 1px solid #D1D5DB;"
+            "  border-radius: 8px;"
+            "}"
+            ".QFrame:hover {"
+            "  border: 1px solid #9CA3AF;"
+            "}"
+            "QLabel {"
+            "  border: none;"
+            "  background: transparent;"
+            "  padding: 0px;"
+            "}"
+        );
         auto* layout = new QVBoxLayout(card);
-        layout->setContentsMargins(18, 16, 18, 16);
+        layout->setContentsMargins(20, 18, 20, 18);
         layout->setSpacing(10);
 
         auto* t = new QLabel(title, card);
-        t->setStyleSheet("font-size: 16px; font-weight: bold; color: #1E3A5F;");
+        t->setStyleSheet("font-size: 16px; font-weight: bold; color: #1E3A5F; border: none; background: transparent; padding: 0px;");
         auto* d = new QLabel(desc, card);
-        d->setStyleSheet("font-size: 12px; color: #4B5563; line-height: 1.4;");
+        d->setStyleSheet("font-size: 13px; color: #4B5563; line-height: 1.4; border: none; background: transparent; padding: 0px;");
         d->setWordWrap(true);
 
         auto* btn = new QPushButton(btnText, card);
@@ -252,7 +271,7 @@ QWidget* CashierOrderView::buildActiveOrderTab() {
     // Customer Info Card
     auto* customerCard = new QFrame(page);
     customerCard->setStyleSheet(
-        "QFrame { background-color: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 4px; }");
+        ".QFrame { background-color: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 4px; }");
     auto* customerLayout = new QHBoxLayout(customerCard);
     customerLayout->setContentsMargins(12, 10, 12, 10);
     customerLayout->setSpacing(12);
@@ -284,7 +303,7 @@ QWidget* CashierOrderView::buildActiveOrderTab() {
     // Barcode Scanning Bar
     auto* scanCard = new QFrame(page);
     scanCard->setStyleSheet(
-        "QFrame { background-color: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 4px; }");
+        ".QFrame { background-color: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 4px; }");
     auto* scanLayout = new QVBoxLayout(scanCard);
     scanLayout->setContentsMargins(12, 10, 12, 10);
     scanLayout->setSpacing(10);
@@ -348,7 +367,7 @@ QWidget* CashierOrderView::buildActiveOrderTab() {
     // Optical Camera Preview Section
     m_cameraFrame = new QFrame(scanCard);
     m_cameraFrame->setStyleSheet(
-        "QFrame { background-color: #F9FAFB; border: 1px dashed #9CA3AF; border-radius: 4px; }");
+        ".QFrame { background-color: #F9FAFB; border: 1px dashed #9CA3AF; border-radius: 4px; }");
     auto* cameraLayout = new QHBoxLayout(m_cameraFrame);
     cameraLayout->setContentsMargins(10, 6, 10, 6);
 
@@ -407,7 +426,7 @@ QWidget* CashierOrderView::buildActiveOrderTab() {
     // Scanned product info
     auto* infoCard = new QFrame(page);
     infoCard->setStyleSheet(
-        "QFrame { background-color: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 4px; }");
+        ".QFrame { background-color: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 4px; }");
     auto* infoLayout = new QVBoxLayout(infoCard);
     infoLayout->setContentsMargins(14, 14, 14, 14);
     infoLayout->setSpacing(6);
@@ -423,7 +442,7 @@ QWidget* CashierOrderView::buildActiveOrderTab() {
     // Billing Summary Card
     auto* summaryCard = new QFrame(page);
     summaryCard->setStyleSheet(
-        "QFrame { background-color: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 4px; }");
+        ".QFrame { background-color: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 4px; }");
     auto* summaryLayout = new QVBoxLayout(summaryCard);
     summaryLayout->setContentsMargins(16, 16, 16, 16);
     summaryLayout->setSpacing(10);
@@ -625,7 +644,7 @@ QWidget* CashierOrderView::buildFindOrdersTab() {
     // Business Policy Notice Box
     auto* infoFrame = new QFrame(page);
     infoFrame->setStyleSheet(
-        "QFrame { background-color: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 4px; }");
+        ".QFrame { background-color: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 4px; }");
     auto* infoLayout = new QVBoxLayout(infoFrame);
     infoLayout->setContentsMargins(12, 10, 12, 10);
     auto* infoLbl = new QLabel(
@@ -976,6 +995,9 @@ void CashierOrderView::onGenerateBillClicked() {
     std::string custContact = m_customerContactInput->text().trimmed().toStdString();
     if (m_billingService) {
         BillInfo bill = m_billingService->generateBill(custName, custContact, m_cartItems);
+        if (m_currentEditingOrderId > 0) {
+            bill.orderId = std::to_string(m_currentEditingOrderId);
+        }
         emit billGenerated(bill);
     }
 }
@@ -990,6 +1012,7 @@ void CashierOrderView::onClearCartClicked() {
 
 void CashierOrderView::resetOrder() {
     m_cartItems.clear();
+    m_currentEditingOrderId = 0;
     if (m_customerNameInput)    m_customerNameInput->clear();
     if (m_customerContactInput) m_customerContactInput->clear();
     if (m_barcodeInput)         m_barcodeInput->clear();
@@ -1022,6 +1045,12 @@ void CashierOrderView::onToggleCameraPlaceholder() {
                 m_cameraStatusLabel->setText("<font color='#DC2626'><b>[Not Found]</b></font>");
             }
         } else if (!res.errorMessage.empty()) {
+            if (res.errorMessage.find("Scan Cancelled") != std::string::npos ||
+                res.errorMessage.find("closed by user") != std::string::npos) {
+                m_cameraStatusLabel->setText("<font color='#6B7280'>Camera closed.</font>");
+                m_scanStatusLabel->setText("Ready for next transaction.");
+                return;
+            }
             if (res.errorMessage.find("OpenCV was not found") != std::string::npos ||
                 res.errorMessage.find("not available") != std::string::npos) {
                 QMessageBox::information(
@@ -1575,6 +1604,7 @@ void CashierOrderView::onEditSelectedOrderClicked() {
     }
 
     m_cartItems.clear();
+    m_currentEditingOrderId = orderId;
     for (int i = 0; i < count; ++i) {
         ProductInfo p;
         if (m_productService && m_productService->findProductByBarcode(items[i].barcode, p)) {

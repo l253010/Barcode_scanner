@@ -61,6 +61,17 @@ bool MockDataService::updateProductStock(const std::string& barcode, int newStoc
     return false;
 }
 
+bool MockDataService::addProduct(const ProductInfo& product, std::string* errorMsg) {
+    for (const auto& item : m_catalog) {
+        if (item.barcode == product.barcode) {
+            if (errorMsg) *errorMsg = "Product with this barcode already exists.";
+            return false;
+        }
+    }
+    m_catalog.push_back(product);
+    return true;
+}
+
 BillInfo MockDataService::generateBill(const std::string& customerName,
                                       const std::string& customerContact,
                                       const std::vector<OrderItem>& items) {

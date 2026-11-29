@@ -55,4 +55,7 @@ private:
     void setupUi();
     void syncActiveBill();
     void updateNavHighlights(int activeIndex);
+
+protected:
+    void closeEvent(QCloseEvent* event) override;
 };

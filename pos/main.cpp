@@ -29,6 +29,12 @@ int main(int argc, char* argv[]) {
     QApplication::setApplicationVersion("2.0");
     QApplication::setOrganizationName("Retail POS");
 
+    // Global reset to prevent QLabels from inheriting borders/padding when placed inside QFrames
+    app.setStyleSheet("QLabel { border: none; background: transparent; padding: 0px; }");
+
+    // Prevent secondary windows (such as the camera preview window) from terminating the whole app
+    app.setQuitOnLastWindowClosed(false);
+
     // Launch main POS application window
     MainWindow window;
     window.show();

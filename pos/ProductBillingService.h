@@ -25,6 +25,7 @@ public:
     bool findProductById(int id, ProductInfo& outProduct) override;
     std::vector<ProductInfo> getAllProducts() override;
     bool updateProductStock(const std::string& barcode, int newStock, std::string* errorMsg = nullptr) override;
+    bool addProduct(const ProductInfo& product, std::string* errorMsg = nullptr) override;
 
     // ---- IBillingService Interface Implementation ----
     BillInfo generateBill(const std::string& customerName,

@@ -27,10 +27,15 @@ void DashboardView::setupUi() {
     // Quick Status Banner
     auto* statusBanner = new QFrame(this);
     statusBanner->setStyleSheet(
-        "QFrame {"
+        ".QFrame {"
         "  background-color: #FFFFFF;"
         "  border: 1px solid #D1D5DB;"
         "  border-radius: 4px;"
+        "}"
+        "QLabel {"
+        "  border: none;"
+        "  background: transparent;"
+        "  padding: 0px;"
         "}"
     );
     auto* bannerLayout = new QHBoxLayout(statusBanner);
@@ -97,10 +102,18 @@ QFrame* DashboardView::createCard(const QString& title,
                                   std::function<void()> onClick) {
     auto* card = new QFrame(this);
     card->setStyleSheet(
-        "QFrame {"
+        ".QFrame {"
         "  background-color: #FFFFFF;"
         "  border: 1px solid #D1D5DB;"
-        "  border-radius: 4px;"
+        "  border-radius: 6px;"
+        "}"
+        ".QFrame:hover {"
+        "  border: 1px solid #9CA3AF;"
+        "}"
+        "QLabel {"
+        "  border: none;"
+        "  background: transparent;"
+        "  padding: 0px;"
         "}"
     );
 
@@ -109,10 +122,10 @@ QFrame* DashboardView::createCard(const QString& title,
     cardLayout->setSpacing(12);
 
     auto* cardTitle = new QLabel(title, card);
-    cardTitle->setStyleSheet("font-size: 16px; font-weight: bold; color: #1E3A5F; background: transparent;");
+    cardTitle->setStyleSheet("font-size: 16px; font-weight: bold; color: #1E3A5F; border: none; background: transparent; padding: 0px;");
 
     auto* cardDesc = new QLabel(description, card);
-    cardDesc->setStyleSheet("font-size: 13px; color: #4B5563; line-height: 1.4; background: transparent;");
+    cardDesc->setStyleSheet("font-size: 13px; color: #4B5563; line-height: 1.4; border: none; background: transparent; padding: 0px;");
     cardDesc->setWordWrap(true);
 
     auto* actionBtn = new QPushButton(buttonText, card);

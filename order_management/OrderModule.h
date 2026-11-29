@@ -7,6 +7,7 @@ using namespace std;
 const int MAX_ORDERS = 1000;
 const int MAX_DETAILS = 5000;
 const int MAX_BILLS = 1000;
+const int MAX_BILL_DETAILS = 5000;
 const int MAX_ITEMS_PER_ORDER = 100;
 
 struct OrderRecord {
@@ -24,6 +25,15 @@ struct OrderDetailRecord {
     string productId;
     string barcode;
     int quantity;
+};
+
+struct BillDetailRecord {
+    int billId;
+    string productId;
+    string barcode;
+    int quantity;
+    double unitPrice;
+    double subtotal;
 };
 
 struct BillRecord {
@@ -55,6 +65,9 @@ int createBill(int orderId, double subtotal, double discount, double amountPaid,
 bool payBill(int billId, double amount);
 bool findBill(int billId, BillRecord &result);
 bool findBillByOrder(int orderId, BillRecord &result);
+
+bool addBillDetail(int billId, string productId, string barcode, int quantity, double unitPrice = 0.0, double subtotal = 0.0);
+int getBillDetails(int billId, BillDetailRecord result[], int maxCount);
 
 void printOrder(int orderId);
 void printBill(int billId);

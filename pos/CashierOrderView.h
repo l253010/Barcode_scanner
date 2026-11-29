@@ -74,6 +74,7 @@ private:
 
     // Active cart
     std::vector<OrderItem> m_cartItems;
+    int                    m_currentEditingOrderId{0};
 
     // Hold slot: each held order is a snapshot { customerName, customerContact, items, timestamp }
     struct HeldOrder {

@@ -139,7 +139,7 @@ void ProductDescriptionView::setupUi() {
     // Barcode Lookup Card
     auto* lookupCard = new QFrame(this);
     lookupCard->setStyleSheet(
-        "QFrame {"
+        ".QFrame {"
         "  background-color: #FFFFFF;"
         "  border: 1px solid #D1D5DB;"
         "  border-radius: 4px;"
@@ -242,10 +242,15 @@ void ProductDescriptionView::setupUi() {
     // Detail Panel
     auto* detailCard = new QFrame(this);
     detailCard->setStyleSheet(
-        "QFrame {"
+        ".QFrame {"
         "  background-color: #FFFFFF;"
         "  border: 1px solid #D1D5DB;"
         "  border-radius: 4px;"
+        "}"
+        "QLabel {"
+        "  border: none;"
+        "  background: transparent;"
+        "  padding: 0px;"
         "}"
     );
     auto* detailLayout = new QVBoxLayout(detailCard);
@@ -351,6 +356,11 @@ void ProductDescriptionView::onScanCameraClicked() {
         m_lookupStatusLabel->setText(QString("<font color='#166534'>Camera successfully scanned barcode: <b>%1</b></font>")
                                      .arg(QString::fromStdString(res.barcode)));
     } else if (!res.errorMessage.empty()) {
+        if (res.errorMessage.find("Scan Cancelled") != std::string::npos ||
+            res.errorMessage.find("closed by user") != std::string::npos) {
+            m_lookupStatusLabel->setText("<font color='#6B7280'>Camera scanner closed.</font>");
+            return;
+        }
         if (res.errorMessage.find("OpenCV was not found") != std::string::npos ||
             res.errorMessage.find("not available") != std::string::npos) {
             QMessageBox::information(

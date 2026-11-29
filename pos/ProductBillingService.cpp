@@ -132,7 +132,18 @@ ProductInfo ProductBillingService::toProductInfo(const ProductBilling::Product& 
     info.barcode = product.getBarcode();
     info.acronym = product.getAcronym();
     info.name = product.getName();
-    info.category = product.getCategory().empty() ? (product.getMeasurementUnit() == "weight" ? "Bulk & Staples" : "Packaged Goods") : product.getCategory();
+    if (!product.getCategory().empty()) {
+        info.category = product.getCategory();
+    } else {
+        std::string bar = product.getBarcode();
+        if (bar.rfind("10", 0) == 0) info.category = "Dairy & Milk";
+        else if (bar.rfind("20", 0) == 0) info.category = "Bakery & Bread";
+        else if (bar.rfind("30", 0) == 0) info.category = "Grains & Rice";
+        else if (bar.rfind("40", 0) == 0) info.category = "Beverages";
+        else if (bar.rfind("50", 0) == 0) info.category = "Packaged Goods";
+        else if (bar.rfind("60", 0) == 0) info.category = "Bulk & Staples";
+        else info.category = (product.getMeasurementUnit() == "weight" ? "Bulk & Staples" : "Packaged Goods");
+    }
     info.unit = product.getMeasurementUnit();
     info.unitPrice = product.getPrice();
     info.taxRate = product.getTaxRateFraction(); // e.g. 0.05 for 5%
@@ -320,6 +331,19 @@ bool ProductBillingService::updateProductStock(const std::string& barcode, int n
     }
 
     return true;
+}
+
+bool ProductBillingService::addProduct(const ProductInfo& product, std::string* errorMsg) {
+    if (product.barcode.empty() || product.name.empty()) {
+        if (errorMsg) *errorMsg = "Barcode and product name cannot be empty.";
+        return false;
+    }
+    ProductBilling::Product p = toProduct(product);
+    if (!m_productManager.addOrUpdateProduct(p)) {
+        if (errorMsg) *errorMsg = "Failed to add product to catalog.";
+        return false;
+    }
+    return saveCatalog(errorMsg);
 }
 
 bool ProductBillingService::commitOrderStock(const BillInfo& bill, std::string* errorMsg) {
