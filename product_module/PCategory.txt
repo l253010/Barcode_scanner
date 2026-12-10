@@ -1,0 +1,6 @@
+10 Dairy & Milk DAIRY #
+20 Bakery & Bread BREAD #
+30 Grains & Rice GRAIN #
+40 Beverages BEV #
+50 Packaged Goods PACK #
+60 Bulk & Staples BULK #

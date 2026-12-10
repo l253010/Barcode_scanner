@@ -1,4 +1,5 @@
 #include "BillPreviewView.h"
+#include "Theme.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QGridLayout>
@@ -10,6 +11,7 @@
 #include <QTextEdit>
 #include <QFile>
 #include <QTextStream>
+#include <algorithm>
 #include <iomanip>
 #include <sstream>
 
@@ -178,35 +180,16 @@ void BillPreviewView::setupUi() {
     invoiceLayout->addLayout(metaGrid);
 
     // Items Table
-    m_itemsTable = new QTableWidget(m_invoiceFrame);
-    m_itemsTable->setColumnCount(6);
-    QStringList headers = {"Product Acronym", "Product Name", "Unit Price (Rs.)", "Discount (Rs.)", "Quantity", "Subtotal (Rs.)"};
-    m_itemsTable->setHorizontalHeaderLabels(headers);
+    m_itemsTable = POSTheme::makeStyledTable(
+        {"Product Acronym", "Product Name", "Unit Price (Rs.)", "Discount (Rs.)", "Quantity", "Subtotal (Rs.)"},
+        m_invoiceFrame, 38);
+    m_itemsTable->horizontalHeader()->setStretchLastSection(false);
     m_itemsTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     m_itemsTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     m_itemsTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
     m_itemsTable->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
     m_itemsTable->horizontalHeader()->setSectionResizeMode(4, QHeaderView::ResizeToContents);
     m_itemsTable->horizontalHeader()->setSectionResizeMode(5, QHeaderView::ResizeToContents);
-    m_itemsTable->setSelectionBehavior(QAbstractItemView::SelectRows);
-    m_itemsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    m_itemsTable->setAlternatingRowColors(true);
-    m_itemsTable->setStyleSheet(
-        "QTableWidget {"
-        "  background-color: #FFFFFF !important;"
-        "  color: #111827 !important;"
-        "  border: 1px solid #D1D5DB;"
-        "  gridline-color: #E5E7EB;"
-        "  font-size: 13px;"
-        "}"
-        "QHeaderView::section {"
-        "  background-color: #F3F4F6 !important;"
-        "  color: #1F2937 !important;"
-        "  font-weight: bold;"
-        "  padding: 7px;"
-        "  border: 1px solid #E5E7EB;"
-        "}"
-    );
     invoiceLayout->addWidget(m_itemsTable, 1);
 
     // Totals Grid
@@ -407,8 +390,11 @@ void BillPreviewView::populateBillData() {
         m_itemsTable->setItem(i, 5, sub);
     }
 
+    double productDiscountOnly = std::max(0.0,
+        m_currentBill.totalDiscount - m_currentBill.seasonalDiscount - m_currentBill.specialDiscount);
+
     m_subtotalLabel->setText(QString("Rs. %1").arg(m_currentBill.totalWithoutTax, 0, 'f', 2));
-    m_discountLabel->setText(QString("-Rs. %1").arg(m_currentBill.totalDiscount, 0, 'f', 2));
+    m_discountLabel->setText(QString("-Rs. %1").arg(productDiscountOnly, 0, 'f', 2));
     m_seasonalDiscountLabel->setText(QString("-Rs. %1").arg(m_currentBill.seasonalDiscount, 0, 'f', 2));
     m_specialDiscountLabel->setText(QString("-Rs. %1").arg(m_currentBill.specialDiscount, 0, 'f', 2));
     m_taxLabel->setText(QString("+Rs. %1").arg(m_currentBill.totalTax, 0, 'f', 2));

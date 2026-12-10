@@ -77,11 +77,16 @@ endif()
 set(POS_SOURCES
     # Application Entry & Shell
     pos/main.cpp
+    pos/Theme.h
     pos/MainWindow.h
     pos/MainWindow.cpp
 
-    # Shared Team Interfaces & Mock Services
+    # Shared Team Interfaces & Persistence Stores
     pos/POSInterfaces.h
+    pos/CategoryStore.h
+    pos/CategoryStore.cpp
+    pos/AccountStore.h
+    pos/AccountStore.cpp
     pos/MockDataService.h
     pos/MockDataService.cpp
 
@@ -105,6 +110,8 @@ set(POS_SOURCES
     pos/CameraScannerService.cpp
 
     # Screens
+    pos/LoginView.h
+    pos/LoginView.cpp
     pos/DashboardView.h
     pos/DashboardView.cpp
     pos/CashierOrderView.h
@@ -166,6 +173,12 @@ add_custom_command(TARGET pos_app POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
     "${CMAKE_CURRENT_SOURCE_DIR}/product_module/Product.txt"
     "$<TARGET_FILE_DIR:pos_app>/Product.txt"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "${CMAKE_CURRENT_SOURCE_DIR}/PCategory.txt"
+    "$<TARGET_FILE_DIR:pos_app>/PCategory.txt"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "${CMAKE_CURRENT_SOURCE_DIR}/Accounts.txt"
+    "$<TARGET_FILE_DIR:pos_app>/Accounts.txt"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
     "${CMAKE_CURRENT_SOURCE_DIR}/BillDetail.txt"
     "$<TARGET_FILE_DIR:pos_app>/BillDetail.txt"

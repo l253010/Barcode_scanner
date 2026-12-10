@@ -1,4 +1,5 @@
 #include "CashierOrderView.h"
+#include "Theme.h"
 #include "BarcodeGenerator.h"
 #include "BarcodeDecoder.h"
 #include "OrderModule.h"
@@ -14,6 +15,8 @@
 #include <QDialogButtonBox>
 #include <QDate>
 #include <QDateTime>
+#include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <sstream>
 #include <iomanip>
@@ -22,22 +25,7 @@
 // Helper: build a styled button
 // ---------------------------------------------------------------------------
 QPushButton* CashierOrderView::makeBtn(const QString& text, const QString& bg, QWidget* parent) {
-    auto* btn = new QPushButton(text, parent);
-    btn->setCursor(Qt::PointingHandCursor);
-    btn->setStyleSheet(
-        QString("QPushButton {"
-                "  background-color: %1;"
-                "  color: #FFFFFF;"
-                "  font-weight: 600;"
-                "  font-size: 13px;"
-                "  padding: 8px 14px;"
-                "  border-radius: 4px;"
-                "  border: none;"
-                "}"
-                "QPushButton:hover { opacity: 0.9; }"
-                "QPushButton:disabled { background-color: #9CA3AF; }").arg(bg)
-    );
-    return btn;
+    return POSTheme::makeActionButton(text, bg, parent);
 }
 
 // ---------------------------------------------------------------------------
@@ -99,26 +87,61 @@ void CashierOrderView::setupUi() {
     // Tab Widget
     m_tabs = new QTabWidget(this);
     m_tabs->setStyleSheet(
-        "QTabWidget::pane { border: none; background-color: #F4F5F7; }"
+        "QTabWidget::pane { border: none; background-color: #F8FAFC; }"
         "QTabBar::tab {"
-        "  padding: 10px 22px;"
+        "  padding: 11px 22px;"
         "  font-size: 13px; font-weight: 600;"
-        "  color: #4B5563; background-color: #E5E7EB;"
-        "  border: none; margin-right: 2px;"
+        "  color: #64748B; background-color: #F1F5F9;"
+        "  border: none; border-bottom: 2px solid #E2E8F0; margin-right: 2px;"
         "}"
         "QTabBar::tab:selected {"
-        "  background-color: #FFFFFF; color: #1E3A5F;"
-        "  border-top: 3px solid #1E3A5F;"
+        "  background-color: #FFFFFF; color: #0F172A;"
+        "  border-bottom: 3px solid #059669; font-weight: 700;"
         "}"
-        "QTabBar::tab:hover { background-color: #F3F4F6; }"
+        "QTabBar::tab:hover:!selected { background-color: #E2E8F0; color: #0F172A; }"
     );
 
     m_tabs->addTab(buildDashboardTab(),   "Cashier Dashboard");
     m_tabs->addTab(buildActiveOrderTab(),  "Order Recording");
     m_tabs->addTab(buildHeldOrdersTab(),   "Hold & Resume");
     m_tabs->addTab(buildFindOrdersTab(),   "Existing Orders");
+    connect(m_tabs, &QTabWidget::currentChanged, this, &CashierOrderView::sectionChanged);
 
     rootLayout->addWidget(m_tabs, 1);
+}
+
+void CashierOrderView::setCurrentSection(int index) {
+    if (m_tabs && index >= 0 && index < m_tabs->count()) {
+        m_tabs->setCurrentIndex(index);
+    }
+}
+
+int CashierOrderView::currentSection() const {
+    return m_tabs ? m_tabs->currentIndex() : 0;
+}
+
+void CashierOrderView::refreshCatalogQuickAdd() {
+    if (m_quickAddCombo) {
+        m_quickAddCombo->blockSignals(true);
+        m_quickAddCombo->clear();
+        m_quickAddCombo->addItem("-- Select Catalog Item --");
+        if (m_productService) {
+            for (const auto& prod : m_productService->getAllProducts()) {
+                std::ostringstream pss;
+                pss << std::fixed << std::setprecision(2) << prod.unitPrice;
+                m_quickAddCombo->addItem(
+                    QString::fromStdString(prod.barcode + " - " + prod.name + " (Rs. " + pss.str() + ")"),
+                    QVariant(QString::fromStdString(prod.barcode))
+                );
+            }
+        }
+        m_quickAddCombo->blockSignals(false);
+    }
+    updateDashboardMetrics();
+}
+
+void CashierOrderView::refreshDiscountSummary() {
+    updateSummary();
 }
 
 // ---------------------------------------------------------------------------
@@ -400,22 +423,13 @@ QWidget* CashierOrderView::buildActiveOrderTab() {
     leftCol->addWidget(scanCard);
 
     // Cart Table
-    m_cartTable = new QTableWidget(page);
-    m_cartTable->setColumnCount(7);
-    m_cartTable->setHorizontalHeaderLabels(
-        {"Product Name", "Acronym", "Unit Price (Rs.)", "Qty", "Discount (Rs.)", "Subtotal (Rs.)", "Remove"});
+    m_cartTable = POSTheme::makeStyledTable(
+        {"Product Name", "Acronym", "Unit Price (Rs.)", "Qty", "Discount (Rs.)", "Subtotal (Rs.)", "Remove"},
+        page, 42);
+    m_cartTable->horizontalHeader()->setStretchLastSection(false);
     m_cartTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
     for (int c = 1; c <= 6; ++c)
         m_cartTable->horizontalHeader()->setSectionResizeMode(c, QHeaderView::ResizeToContents);
-    m_cartTable->setSelectionBehavior(QAbstractItemView::SelectRows);
-    m_cartTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    m_cartTable->setAlternatingRowColors(true);
-    m_cartTable->setStyleSheet(
-        "QTableWidget { background-color: #FFFFFF !important; color: #111827 !important;"
-        "  border: 1px solid #D1D5DB; border-radius: 4px; gridline-color: #E5E7EB; font-size: 13px; }"
-        "QHeaderView::section { background-color: #F3F4F6 !important; color: #1F2937 !important;"
-        "  font-weight: bold; padding: 7px; border: 1px solid #E5E7EB; }"
-    );
     leftCol->addWidget(m_cartTable, 1);
     mainLayout->addLayout(leftCol, 7);
 
@@ -425,31 +439,38 @@ QWidget* CashierOrderView::buildActiveOrderTab() {
 
     // Scanned product info
     auto* infoCard = new QFrame(page);
-    infoCard->setStyleSheet(
-        ".QFrame { background-color: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 4px; }");
+    infoCard->setStyleSheet(POSTheme::cardStyle("#FFFFFF", "#E2E8F0", 10));
     auto* infoLayout = new QVBoxLayout(infoCard);
-    infoLayout->setContentsMargins(14, 14, 14, 14);
+    infoLayout->setContentsMargins(16, 14, 16, 14);
     infoLayout->setSpacing(6);
     auto* infoTitle = new QLabel("Scanned Product Details", infoCard);
-    infoTitle->setStyleSheet("font-weight: bold; color: #1E3A5F; font-size: 13px;");
+    infoTitle->setStyleSheet("font-weight: 700; color: #0F172A; font-size: 13px;");
     infoLayout->addWidget(infoTitle);
     m_scannedInfoLabel = new QLabel("No product scanned yet.\nScan a barcode or use Quick Select to view details.", infoCard);
-    m_scannedInfoLabel->setStyleSheet("font-size: 12px; color: #4B5563; line-height: 1.4;");
+    m_scannedInfoLabel->setStyleSheet("font-size: 12px; color: #475569; line-height: 1.4;");
     m_scannedInfoLabel->setWordWrap(true);
     infoLayout->addWidget(m_scannedInfoLabel);
     rightCol->addWidget(infoCard);
 
     // Billing Summary Card
     auto* summaryCard = new QFrame(page);
-    summaryCard->setStyleSheet(
-        ".QFrame { background-color: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 4px; }");
+    summaryCard->setStyleSheet(POSTheme::cardStyle("#FFFFFF", "#E2E8F0", 10));
     auto* summaryLayout = new QVBoxLayout(summaryCard);
-    summaryLayout->setContentsMargins(16, 16, 16, 16);
+    summaryLayout->setContentsMargins(18, 16, 18, 16);
     summaryLayout->setSpacing(10);
 
     auto* summaryTitle = new QLabel("Billing Summary", summaryCard);
-    summaryTitle->setStyleSheet("font-size: 15px; font-weight: bold; color: #1E3A5F;");
+    summaryTitle->setStyleSheet("font-size: 15px; font-weight: 700; color: #0F172A;");
     summaryLayout->addWidget(summaryTitle);
+
+    m_promoBannerLabel = new QLabel("", summaryCard);
+    m_promoBannerLabel->setWordWrap(true);
+    m_promoBannerLabel->setVisible(false);
+    m_promoBannerLabel->setStyleSheet(
+        "background-color: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0;"
+        "border-radius: 6px; padding: 6px 10px; font-size: 11.5px; font-weight: 700;"
+    );
+    summaryLayout->addWidget(m_promoBannerLabel);
 
     auto* gridSummary = new QGridLayout();
     gridSummary->setSpacing(8);
@@ -467,23 +488,25 @@ QWidget* CashierOrderView::buildActiveOrderTab() {
     };
 
     addRow("Subtotal (excl. Tax):", m_subtotalLabel, "Rs. 0.00",
-           "color: #4B5563; font-size: 13px;", "color: #1F2937; font-weight: 600; font-size: 13px;");
-    addRow("Total Discount:", m_discountLabel, "-Rs. 0.00",
-           "color: #4B5563; font-size: 13px;", "color: #166534; font-weight: 600; font-size: 13px;");
+           "color: #475569; font-size: 13px;", "color: #0F172A; font-weight: 600; font-size: 13px;");
+    addRow("Product Discounts:", m_discountLabel, "-Rs. 0.00",
+           "color: #475569; font-size: 13px;", "color: #059669; font-weight: 600; font-size: 13px;");
+    addRow("Store / Season Promo:", m_promoDiscountLabel, "-Rs. 0.00",
+           "color: #475569; font-size: 13px;", "color: #059669; font-weight: 700; font-size: 13px;");
     addRow("Estimated Tax:", m_taxLabel, "+Rs. 0.00",
-           "color: #4B5563; font-size: 13px;", "color: #1F2937; font-weight: 600; font-size: 13px;");
+           "color: #475569; font-size: 13px;", "color: #0F172A; font-weight: 600; font-size: 13px;");
     summaryLayout->addLayout(gridSummary);
 
     auto* sep = new QFrame(summaryCard);
     sep->setFrameShape(QFrame::HLine);
-    sep->setStyleSheet("color: #D1D5DB;");
+    sep->setStyleSheet("color: #E2E8F0;");
     summaryLayout->addWidget(sep);
 
     auto* totalBox = new QHBoxLayout();
     auto* totalText = new QLabel("TOTAL PAYABLE:", summaryCard);
-    totalText->setStyleSheet("font-size: 14px; font-weight: bold; color: #1E3A5F;");
+    totalText->setStyleSheet("font-size: 14px; font-weight: 800; color: #0F172A;");
     m_totalPayableLabel = new QLabel("Rs. 0.00", summaryCard);
-    m_totalPayableLabel->setStyleSheet("font-size: 22px; font-weight: bold; color: #1E3A5F;");
+    m_totalPayableLabel->setStyleSheet("font-size: 22px; font-weight: 800; color: #059669;");
     m_totalPayableLabel->setAlignment(Qt::AlignRight);
     totalBox->addWidget(totalText);
     totalBox->addWidget(m_totalPayableLabel);
@@ -938,17 +961,53 @@ void CashierOrderView::onRemoveItemClicked(int row) {
 }
 
 void CashierOrderView::updateSummary() {
-    double subtotal = 0.0, discount = 0.0, tax = 0.0;
+    double subtotal = 0.0, itemDiscount = 0.0;
     for (const auto& item : m_cartItems) {
-        subtotal += item.getSubtotal();
-        discount += item.getTotalDiscount();
-        tax      += item.getTotalTax();
+        subtotal     += item.getSubtotal();
+        itemDiscount += item.getTotalDiscount();
     }
-    double totalPayable = (subtotal - discount) + tax;
-    if (totalPayable < 0.0) totalPayable = 0.0;
+
+    double seaPct = m_billingService ? m_billingService->getSeasonalDiscountPercent() : 0.0;
+    double spePct = m_billingService ? m_billingService->getSpecialDiscountPercent() : 0.0;
+    double combinedPct = std::min(100.0, std::max(0.0, seaPct) + std::max(0.0, spePct));
+    std::string seaName = m_billingService ? m_billingService->getActiveSeasonName() : "";
+
+    double netSub = std::max(0.0, subtotal - itemDiscount);
+    double promoDiscount = std::round((netSub * (combinedPct / 100.0)) * 100.0) / 100.0;
+    double billRatio = (netSub > 0.0) ? std::max(0.0, 1.0 - (promoDiscount / netSub)) : 1.0;
+
+    double tax = 0.0;
+    for (const auto& item : m_cartItems) {
+        double itemTaxable = std::max(0.0, item.getSubtotal() - item.getTotalDiscount()) * billRatio;
+        tax += itemTaxable * item.product.taxRate;
+    }
+    tax = std::round(tax * 100.0) / 100.0;
+
+    double totalPayable = std::max(0.0, (subtotal - itemDiscount - promoDiscount)) + tax;
+
+    if (m_promoBannerLabel) {
+        if (combinedPct > 0.0) {
+            QStringList parts;
+            if (seaPct > 0.0) {
+                parts << QString("%1 (%2%)")
+                             .arg(seaName.empty() ? "Seasonal" : QString::fromStdString(seaName))
+                             .arg(seaPct, 0, 'f', 1);
+            }
+            if (spePct > 0.0) {
+                parts << QString("Special (%1%)").arg(spePct, 0, 'f', 1);
+            }
+            m_promoBannerLabel->setText("Active Store Discount: " + parts.join(" + "));
+            m_promoBannerLabel->setVisible(true);
+        } else {
+            m_promoBannerLabel->setVisible(false);
+        }
+    }
 
     m_subtotalLabel->setText(QString("Rs. %1").arg(subtotal, 0, 'f', 2));
-    m_discountLabel->setText(QString("-Rs. %1").arg(discount, 0, 'f', 2));
+    m_discountLabel->setText(QString("-Rs. %1").arg(itemDiscount, 0, 'f', 2));
+    if (m_promoDiscountLabel) {
+        m_promoDiscountLabel->setText(QString("-Rs. %1").arg(promoDiscount, 0, 'f', 2));
+    }
     m_taxLabel->setText(QString("+Rs. %1").arg(tax, 0, 'f', 2));
     m_totalPayableLabel->setText(QString("Rs. %1").arg(totalPayable, 0, 'f', 2));
 }

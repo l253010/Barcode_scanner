@@ -2,7 +2,7 @@
 // ProductBillingService.h
 // ----------------------------------------------------------------------------
 // Real Product Management and Billing Service Adapter
-// Connects Jannat's Retail POS System with the pure C++ Product Management
+// Connects the Retail POS System with the pure C++ Product Management
 // and Billing Calculation Module (ProductBilling).
 // ----------------------------------------------------------------------------
 
@@ -31,6 +31,14 @@ public:
     BillInfo generateBill(const std::string& customerName,
                           const std::string& customerContact,
                           const std::vector<OrderItem>& items) override;
+    double getSeasonalDiscountPercent() const override { return m_seasonalDiscountPercent; }
+    double getSpecialDiscountPercent() const override { return m_specialDiscountPercent; }
+    std::string getActiveSeasonName() const override { return m_activeSeasonName; }
+
+    // ---- Store-Wide Seasonal & Special Discounts ----
+    void setSeasonalDiscount(double percent, const std::string& seasonName);
+    void setSpecialDiscount(double percent);
+    double getTotalBillDiscountPercent() const;
 
     // ---- Extended POS Integration Capabilities ----
     bool loadCatalog(const std::string& filePath = "");
@@ -42,6 +50,9 @@ public:
     // Portable cross-platform path discovery for Product.txt
     static std::string resolveProductFilePath(const std::string& explicitPath = "");
 
+    // Generates a Code 39 PNG barcode file across runtime/workspace barcode directories
+    static bool generateBarcodePng(const std::string& barcode, std::string* errorMsg = nullptr);
+
     // Helper conversions between POS and ProductBilling structures
     static ProductInfo toProductInfo(const ProductBilling::Product& product);
     static ProductBilling::Product toProduct(const ProductInfo& info);
@@ -51,6 +62,9 @@ private:
     ProductBilling::ProductManager m_productManager;
     int                            m_orderCounter{1001};
     int                            m_billCounter{1};
+    double                         m_seasonalDiscountPercent{0.0};
+    std::string                    m_activeSeasonName;
+    double                         m_specialDiscountPercent{0.0};
 
     void initFallbackCatalog();
 };

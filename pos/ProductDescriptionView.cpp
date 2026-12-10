@@ -1,4 +1,5 @@
 #include "ProductDescriptionView.h"
+#include "Theme.h"
 #include "BarcodeDecoder.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -116,35 +117,19 @@ void ProductDescriptionView::setupUi() {
     titleCol->addWidget(titleLabel);
     titleCol->addWidget(subtitleLabel);
 
-    auto* backBtn = new QPushButton("Back to Cashier", this);
-    backBtn->setStyleSheet(
-        "QPushButton {"
-        "  background-color: #FFFFFF;"
-        "  border: 1px solid #D1D5DB;"
-        "  color: #1F2937;"
-        "  font-weight: 600;"
-        "  font-size: 13px;"
-        "  padding: 8px 16px;"
-        "  border-radius: 4px;"
-        "}"
-        "QPushButton:hover { background-color: #F3F4F6; }"
-    );
-    connect(backBtn, &QPushButton::clicked, this, &ProductDescriptionView::backToCashierRequested);
+    m_backBtn = new QPushButton("← Back to Cashier", this);
+    m_backBtn->setCursor(Qt::PointingHandCursor);
+    m_backBtn->setStyleSheet(POSTheme::buttonStyle("#FFFFFF", "#1E3A5F", "#CBD5E1", 8, 16, 6, 13));
+    connect(m_backBtn, &QPushButton::clicked, this, &ProductDescriptionView::backToCashierRequested);
 
     headerLayout->addLayout(titleCol);
     headerLayout->addStretch();
-    headerLayout->addWidget(backBtn);
+    headerLayout->addWidget(m_backBtn);
     mainLayout->addLayout(headerLayout);
 
     // Barcode Lookup Card
     auto* lookupCard = new QFrame(this);
-    lookupCard->setStyleSheet(
-        ".QFrame {"
-        "  background-color: #FFFFFF;"
-        "  border: 1px solid #D1D5DB;"
-        "  border-radius: 4px;"
-        "}"
-    );
+    lookupCard->setStyleSheet(POSTheme::cardStyle("#FFFFFF", "#E2E8F0", 10));
     auto* lookupLayout = new QVBoxLayout(lookupCard);
     lookupLayout->setContentsMargins(16, 14, 16, 14);
     lookupLayout->setSpacing(10);
@@ -241,18 +226,7 @@ void ProductDescriptionView::setupUi() {
 
     // Detail Panel
     auto* detailCard = new QFrame(this);
-    detailCard->setStyleSheet(
-        ".QFrame {"
-        "  background-color: #FFFFFF;"
-        "  border: 1px solid #D1D5DB;"
-        "  border-radius: 4px;"
-        "}"
-        "QLabel {"
-        "  border: none;"
-        "  background: transparent;"
-        "  padding: 0px;"
-        "}"
-    );
+    detailCard->setStyleSheet(POSTheme::cardStyle("#FFFFFF", "#E2E8F0", 10));
     auto* detailLayout = new QVBoxLayout(detailCard);
     detailLayout->setContentsMargins(24, 20, 24, 20);
     detailLayout->setSpacing(16);
@@ -299,24 +273,38 @@ void ProductDescriptionView::setupUi() {
     detailLayout->addWidget(m_barcodeWidget);
 
     // Action button
-    m_addToCartBtn = new QPushButton("Add this Product to Current Cart", detailCard);
-    m_addToCartBtn->setStyleSheet(
-        "QPushButton {"
-        "  background-color: #1E3A5F;"
-        "  color: #FFFFFF;"
-        "  font-weight: bold;"
-        "  font-size: 13px;"
-        "  padding: 10px 22px;"
-        "  border-radius: 4px;"
-        "  border: none;"
-        "}"
-        "QPushButton:hover { background-color: #2B4C7E; }"
-    );
+    m_addToCartBtn = new QPushButton("+ Add this Product to Current Cart", detailCard);
+    m_addToCartBtn->setCursor(Qt::PointingHandCursor);
+    m_addToCartBtn->setStyleSheet(POSTheme::buttonStyle("#059669", "#FFFFFF", "", 10, 22, 6, 13));
     connect(m_addToCartBtn, &QPushButton::clicked, this, &ProductDescriptionView::onAddToCartClicked);
     detailLayout->addWidget(m_addToCartBtn, 0, Qt::AlignLeft);
 
     mainLayout->addWidget(detailCard);
     mainLayout->addStretch();
+}
+
+void ProductDescriptionView::refreshCatalog() {
+    if (!m_productCombo) return;
+    std::string prevBarcode = m_currentProduct.barcode;
+    m_productCombo->blockSignals(true);
+    populateDropdown();
+    m_productCombo->blockSignals(false);
+    if (!prevBarcode.empty()) {
+        ProductInfo prod;
+        if (m_productService && m_productService->findProductByBarcode(prevBarcode, prod)) {
+            displayProduct(prevBarcode);
+        }
+    }
+}
+
+void ProductDescriptionView::setManagerMode(bool isManager) {
+    m_managerMode = isManager;
+    if (m_addToCartBtn) {
+        m_addToCartBtn->setVisible(!isManager);
+    }
+    if (m_backBtn) {
+        m_backBtn->setText(isManager ? "← Back to Product Catalog" : "← Back to Cashier");
+    }
 }
 
 void ProductDescriptionView::populateDropdown() {

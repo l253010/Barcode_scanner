@@ -1,5 +1,6 @@
 #include "PaymentView.h"
 #include "ProductBillingService.h"
+#include "Theme.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QGridLayout>
@@ -200,20 +201,8 @@ void PaymentView::setupUi() {
 
     // Confirm Payment Button
     m_confirmBtn = new QPushButton("Confirm Payment & Finalize Transaction", this);
-    m_confirmBtn->setStyleSheet(
-        "QPushButton {"
-        "  background-color: #166534;"
-        "  color: #FFFFFF;"
-        "  font-weight: bold;"
-        "  font-size: 15px;"
-        "  padding: 13px 28px;"
-        "  border-radius: 4px;"
-        "  border: none;"
-        "}"
-        "QPushButton:hover { background-color: #15803D; }"
-        "QPushButton:pressed { background-color: #14532D; }"
-        "QPushButton:disabled { background-color: #9CA3AF; color: #E5E7EB; }"
-    );
+    m_confirmBtn->setCursor(Qt::PointingHandCursor);
+    m_confirmBtn->setStyleSheet(POSTheme::buttonStyle("#059669", "#FFFFFF", "", 13, 28, 8, 15));
     connect(m_confirmBtn, &QPushButton::clicked, this, &PaymentView::onConfirmPaymentClicked);
     mainLayout->addWidget(m_confirmBtn, 0, Qt::AlignRight);
 

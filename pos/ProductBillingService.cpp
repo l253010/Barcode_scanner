@@ -1,15 +1,26 @@
 #include "ProductBillingService.h"
+#include "CategoryStore.h"
+#include "BarcodeGenerator.h"
 #include <fstream>
 #include <chrono>
 #include <iomanip>
 #include <sstream>
 #include <algorithm>
 #include <filesystem>
+#include <cmath>
+#include <set>
 
 #if defined(QT_CORE_LIB) || defined(QT_WIDGETS_LIB)
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
+#endif
+
+#if defined(QT_GUI_LIB) || defined(QT_WIDGETS_LIB)
+#include <QImage>
+#include <QPainter>
+#include <QFont>
+#include <QColor>
 #endif
 
 ProductBillingService::ProductBillingService() {
@@ -23,47 +34,40 @@ ProductBillingService::ProductBillingService(const std::string& catalogFilePath)
 std::string ProductBillingService::resolveProductFilePath(const std::string& explicitPath) {
     std::vector<std::string> candidates;
 
-    // 1. Explicit path if specified
     if (!explicitPath.empty()) {
         candidates.push_back(explicitPath);
     }
 
-    // 2. Discover relative to Qt Application Executable Directory
 #if defined(QT_CORE_LIB) || defined(QT_WIDGETS_LIB)
     if (QCoreApplication::instance()) {
         QString appDir = QCoreApplication::applicationDirPath();
-        candidates.push_back(QDir(appDir).filePath("product_module/Product.txt").toStdString());
-        candidates.push_back(QDir(appDir).filePath("../product_module/Product.txt").toStdString());
-        candidates.push_back(QDir(appDir).filePath("../../product_module/Product.txt").toStdString());
-        candidates.push_back(QDir(appDir).filePath("Product.txt").toStdString());
         candidates.push_back(QDir(appDir).filePath("../Product.txt").toStdString());
+        candidates.push_back(QDir(appDir).filePath("../product_module/Product.txt").toStdString());
+        candidates.push_back(QDir(appDir).filePath("../../Product.txt").toStdString());
+        candidates.push_back(QDir(appDir).filePath("../../product_module/Product.txt").toStdString());
+        candidates.push_back(QDir(appDir).filePath("product_module/Product.txt").toStdString());
+        candidates.push_back(QDir(appDir).filePath("Product.txt").toStdString());
     }
 #endif
 
-    // 3. Discover relative to Current Working Directory
-    candidates.push_back("product_module/Product.txt");
-    candidates.push_back("../product_module/Product.txt");
-    candidates.push_back("../../product_module/Product.txt");
     candidates.push_back("Product.txt");
+    candidates.push_back("product_module/Product.txt");
     candidates.push_back("../Product.txt");
+    candidates.push_back("../product_module/Product.txt");
+    candidates.push_back("../../Product.txt");
+    candidates.push_back("../../product_module/Product.txt");
 
-    // First, find an existing Product.txt file and resolve to canonical absolute path
     for (const auto& cand : candidates) {
         std::error_code ec;
         if (std::filesystem::exists(cand, ec) && !std::filesystem::is_directory(cand, ec)) {
             auto can = std::filesystem::canonical(cand, ec);
-            if (!ec) {
-                return can.string();
-            }
+            if (!ec) return can.string();
             auto abs = std::filesystem::absolute(cand, ec);
-            if (!ec) {
-                return abs.string();
-            }
+            if (!ec) return abs.string();
             return cand;
         }
     }
 
-    // Fallback if no file exists yet: locate parent repository directory to target product_module/Product.txt
 #if defined(QT_CORE_LIB) || defined(QT_WIDGETS_LIB)
     if (QCoreApplication::instance()) {
         QString appDir = QCoreApplication::applicationDirPath();
@@ -75,7 +79,7 @@ std::string ProductBillingService::resolveProductFilePath(const std::string& exp
     }
 #endif
 
-    return "product_module/Product.txt";
+    return "Product.txt";
 }
 
 bool ProductBillingService::loadCatalog(const std::string& filePath) {
@@ -93,7 +97,6 @@ bool ProductBillingService::loadCatalog(const std::string& filePath) {
 
 void ProductBillingService::initFallbackCatalog() {
     m_productManager.clear();
-    // Default supermarket items conforming to the 10-field space-delimited specification
     m_productManager.addOrUpdateProduct(ProductBilling::Product(
         "PRD-101", "100001", "MILK-1L", "Organic Whole Milk 1L", "count", 3.49, 0.175, 0.00, 50, "barcodes/barcode_100001.png"));
     m_productManager.addOrUpdateProduct(ProductBilling::Product(
@@ -135,25 +138,18 @@ ProductInfo ProductBillingService::toProductInfo(const ProductBilling::Product& 
     if (!product.getCategory().empty()) {
         info.category = product.getCategory();
     } else {
-        std::string bar = product.getBarcode();
-        if (bar.rfind("10", 0) == 0) info.category = "Dairy & Milk";
-        else if (bar.rfind("20", 0) == 0) info.category = "Bakery & Bread";
-        else if (bar.rfind("30", 0) == 0) info.category = "Grains & Rice";
-        else if (bar.rfind("40", 0) == 0) info.category = "Beverages";
-        else if (bar.rfind("50", 0) == 0) info.category = "Packaged Goods";
-        else if (bar.rfind("60", 0) == 0) info.category = "Bulk & Staples";
-        else info.category = (product.getMeasurementUnit() == "weight" ? "Bulk & Staples" : "Packaged Goods");
+        info.category = CategoryStore::getCategoryForBarcode(product.getBarcode(), product.getMeasurementUnit());
     }
     info.unit = product.getMeasurementUnit();
     info.unitPrice = product.getPrice();
-    info.taxRate = product.getTaxRateFraction(); // e.g. 0.05 for 5%
+    info.taxRate = product.getTaxRateFraction();
     info.discountPerUnit = product.getDiscountPerUnit();
     info.availableQuantity = product.getAvailableStock();
     return info;
 }
 
 ProductBilling::Product ProductBillingService::toProduct(const ProductInfo& info) {
-    std::string pid = info.acronym.empty() ? ("PRD-" + std::to_string(info.id)) : info.acronym;
+    std::string pid = "PRD-" + std::to_string(info.id > 0 ? info.id : 100);
     std::string path = "barcodes/barcode_" + info.barcode + ".png";
     return ProductBilling::Product(
         pid,
@@ -182,7 +178,7 @@ bool ProductBillingService::findProductByBarcode(const std::string& barcode, Pro
 
 bool ProductBillingService::findProductById(int id, ProductInfo& outProduct) {
     ProductBilling::DynamicArray<ProductBilling::Product> all = m_productManager.getAllProducts();
-    for (int i = 0; i < all.size(); ++i) {
+    for (int i = 0; i < static_cast<int>(all.size()); ++i) {
         if (extractNumericId(all[i].getProductId()) == id) {
             outProduct = toProductInfo(all[i]);
             return true;
@@ -195,15 +191,28 @@ std::vector<ProductInfo> ProductBillingService::getAllProducts() {
     std::vector<ProductInfo> result;
     ProductBilling::DynamicArray<ProductBilling::Product> all = m_productManager.getAllProducts();
     result.reserve(all.size());
-    for (int i = 0; i < all.size(); ++i) {
+    for (int i = 0; i < static_cast<int>(all.size()); ++i) {
         result.push_back(toProductInfo(all[i]));
     }
     return result;
 }
 
+void ProductBillingService::setSeasonalDiscount(double percent, const std::string& seasonName) {
+    m_seasonalDiscountPercent = std::clamp(percent, 0.0, 100.0);
+    m_activeSeasonName = (m_seasonalDiscountPercent > 0.0) ? seasonName : "";
+}
+
+void ProductBillingService::setSpecialDiscount(double percent) {
+    m_specialDiscountPercent = std::clamp(percent, 0.0, 100.0);
+}
+
+double ProductBillingService::getTotalBillDiscountPercent() const {
+    return std::min(100.0, std::max(0.0, m_seasonalDiscountPercent) + std::max(0.0, m_specialDiscountPercent));
+}
+
 BillInfo ProductBillingService::generateBill(const std::string& customerName,
-                                            const std::string& customerContact,
-                                            const std::vector<OrderItem>& items) {
+                                             const std::string& customerContact,
+                                             const std::vector<OrderItem>& items) {
     BillInfo billInfo;
     std::ostringstream billStream;
     billStream << "BILL-2026-" << std::setw(4) << std::setfill('0') << m_billCounter++;
@@ -216,7 +225,6 @@ BillInfo ProductBillingService::generateBill(const std::string& customerName,
     billInfo.customerName = customerName.empty() ? "Walk-in Customer" : customerName;
     billInfo.customerContact = customerContact.empty() ? "N/A" : customerContact;
 
-    // Portable timestamp using std::chrono
     auto now = std::chrono::system_clock::now();
     std::time_t now_c = std::chrono::system_clock::to_time_t(now);
     std::tm tm_buf;
@@ -231,7 +239,6 @@ BillInfo ProductBillingService::generateBill(const std::string& customerName,
 
     billInfo.items = items;
 
-    // Use pure ProductBilling::Bill engine to calculate financial totals
     ProductBilling::Bill bill(billInfo.billId);
     for (const auto& item : items) {
         const ProductBilling::Product* catalogProduct = m_productManager.findProductByBarcode(item.product.barcode);
@@ -240,7 +247,23 @@ BillInfo ProductBillingService::generateBill(const std::string& customerName,
         bill.addItem(itemProduct, item.quantity, itemDiscount);
     }
 
+    double combinedDiscountPct = getTotalBillDiscountPercent();
+    if (combinedDiscountPct > 0.0) {
+        bill.setBillDiscount(ProductBilling::DiscountType::PERCENTAGE, combinedDiscountPct);
+    }
+
     billInfo.totalWithoutTax = bill.calculateSubtotal();
+    double billLevelDisc = bill.calculateBillDiscount();
+    double sumPct = m_seasonalDiscountPercent + m_specialDiscountPercent;
+    if (billLevelDisc > 0.0 && sumPct > 0.0) {
+        double seasonalShare = m_seasonalDiscountPercent / sumPct;
+        billInfo.seasonalDiscount = std::round((billLevelDisc * seasonalShare) * 100.0) / 100.0;
+        billInfo.specialDiscount  = std::round((billLevelDisc - billInfo.seasonalDiscount) * 100.0) / 100.0;
+    } else {
+        billInfo.seasonalDiscount = 0.0;
+        billInfo.specialDiscount  = 0.0;
+    }
+
     billInfo.totalDiscount   = bill.calculateTotalDiscount();
     billInfo.totalTax        = bill.calculateTotalTax();
     billInfo.totalPayable    = bill.calculateFinalPayable();
@@ -267,27 +290,35 @@ bool ProductBillingService::saveCatalog(std::string* errorMsg) {
         return false;
     }
 
-    // Also sync secondary copies if they exist and are distinct files
     std::vector<std::string> secondaryCandidates;
 #if defined(QT_CORE_LIB) || defined(QT_WIDGETS_LIB)
     if (QCoreApplication::instance()) {
         QString appDir = QCoreApplication::applicationDirPath();
         secondaryCandidates.push_back(QDir(appDir).filePath("Product.txt").toStdString());
         secondaryCandidates.push_back(QDir(appDir).filePath("../Product.txt").toStdString());
+        secondaryCandidates.push_back(QDir(appDir).filePath("../product_module/Product.txt").toStdString());
+        secondaryCandidates.push_back(QDir(appDir).filePath("../../Product.txt").toStdString());
+        secondaryCandidates.push_back(QDir(appDir).filePath("../../product_module/Product.txt").toStdString());
     }
 #endif
     secondaryCandidates.push_back("Product.txt");
     secondaryCandidates.push_back("product_module/Product.txt");
+    secondaryCandidates.push_back("build/Product.txt");
+    secondaryCandidates.push_back("../Product.txt");
+    secondaryCandidates.push_back("../product_module/Product.txt");
 
+    std::set<std::string> syncedPaths;
     std::error_code ecPrim;
-    auto primCan = std::filesystem::canonical(primaryPath, ecPrim);
+    auto primCan = std::filesystem::weakly_canonical(primaryPath, ecPrim);
+    if (!ecPrim) syncedPaths.insert(primCan.string());
 
     for (const auto& secPath : secondaryCandidates) {
         std::error_code ecSec;
         if (std::filesystem::exists(secPath, ecSec) && !std::filesystem::is_directory(secPath, ecSec)) {
-            auto secCan = std::filesystem::canonical(secPath, ecSec);
-            if (!ecPrim && !ecSec && primCan != secCan) {
-                // Secondary file exists and is distinct from primary; sync to keep working trees aligned
+            auto secCan = std::filesystem::weakly_canonical(secPath, ecSec);
+            std::string key = (!ecSec) ? secCan.string() : secPath;
+            if (!syncedPaths.count(key)) {
+                syncedPaths.insert(key);
                 m_productManager.saveToFile(secPath, nullptr);
             }
         }
@@ -295,6 +326,105 @@ bool ProductBillingService::saveCatalog(std::string* errorMsg) {
 
     if (errorMsg) *errorMsg = status;
     return true;
+}
+
+bool ProductBillingService::generateBarcodePng(const std::string& barcode, std::string* errorMsg) {
+#if defined(QT_GUI_LIB) || defined(QT_WIDGETS_LIB)
+    ValidationResult val = BarcodeGenerator::validate(barcode);
+    if (!val.valid) {
+        if (errorMsg) *errorMsg = val.message;
+        return false;
+    }
+
+    std::vector<BarElement> elements = BarcodeGenerator::encode(barcode);
+    int totalUnits = 0;
+    for (const auto& el : elements) {
+        totalUnits += el.width;
+    }
+    if (totalUnits <= 0) return false;
+
+    const int unitPx = 3;
+    const int marginX = 28;
+    const int barTop = 14;
+    const int barHeight = 96;
+    const int imgWidth = totalUnits * unitPx + 2 * marginX;
+    const int imgHeight = barTop + barHeight + 30;
+
+    QImage image(imgWidth, imgHeight, QImage::Format_RGB32);
+    image.fill(Qt::white);
+
+    QPainter painter(&image);
+    int x = marginX;
+    for (const auto& el : elements) {
+        int w = el.width * unitPx;
+        if (el.isBar) {
+            painter.fillRect(x, barTop, w, barHeight, Qt::black);
+        }
+        x += w;
+    }
+
+    painter.setPen(Qt::black);
+    QFont font("Arial", 11, QFont::Bold);
+    font.setLetterSpacing(QFont::AbsoluteSpacing, 3);
+    painter.setFont(font);
+    painter.drawText(QRect(0, barTop + barHeight + 4, imgWidth, 22),
+                     Qt::AlignCenter,
+                     QString("*%1*").arg(QString::fromStdString(barcode)));
+    painter.end();
+
+    std::vector<std::string> dirs;
+#if defined(QT_CORE_LIB) || defined(QT_WIDGETS_LIB)
+    if (QCoreApplication::instance()) {
+        QString appDir = QCoreApplication::applicationDirPath();
+        dirs.push_back(QDir(appDir).filePath("barcodes").toStdString());
+        QDir up1(appDir);
+        if (up1.cdUp()) {
+            if (up1.exists("CMakeLists.txt") || up1.exists("product_module")) {
+                dirs.push_back(up1.filePath("barcodes").toStdString());
+                if (up1.exists("product_module")) {
+                    dirs.push_back(up1.filePath("product_module/barcodes").toStdString());
+                }
+            } else if (up1.cdUp() && (up1.exists("CMakeLists.txt") || up1.exists("product_module"))) {
+                dirs.push_back(up1.filePath("barcodes").toStdString());
+                if (up1.exists("product_module")) {
+                    dirs.push_back(up1.filePath("product_module/barcodes").toStdString());
+                }
+            }
+        }
+    }
+#endif
+    std::error_code ec;
+    if (std::filesystem::exists("barcodes", ec) || std::filesystem::exists("CMakeLists.txt", ec)) {
+        dirs.push_back("barcodes");
+    }
+    if (std::filesystem::exists("product_module", ec)) {
+        dirs.push_back("product_module/barcodes");
+    }
+    if (dirs.empty()) dirs.push_back("barcodes");
+
+    bool anySaved = false;
+    std::set<std::string> written;
+    std::string filename = "barcode_" + barcode + ".png";
+    for (const auto& d : dirs) {
+        std::filesystem::create_directories(d, ec);
+        std::string fullPath = (std::filesystem::path(d) / filename).string();
+        auto can = std::filesystem::weakly_canonical(fullPath, ec);
+        std::string key = (!ec) ? can.string() : fullPath;
+        if (written.count(key)) continue;
+        written.insert(key);
+        if (image.save(QString::fromStdString(fullPath), "PNG")) {
+            anySaved = true;
+        }
+    }
+    if (!anySaved && errorMsg) {
+        *errorMsg = "Could not save barcode PNG file.";
+    }
+    return anySaved;
+#else
+    (void)barcode;
+    (void)errorMsg;
+    return true;
+#endif
 }
 
 bool ProductBillingService::updateProductStock(const std::string& barcode, int newStock, std::string* errorMsg) {
@@ -314,15 +444,12 @@ bool ProductBillingService::updateProductStock(const std::string& barcode, int n
         return true;
     }
 
-    // 1. Update in-memory stock
     if (!m_productManager.setStock(barcode, newStock, errorMsg)) {
         return false;
     }
 
-    // 2. Persist to disk
     std::string saveErr;
     if (!saveCatalog(&saveErr)) {
-        // Rollback in memory to keep RAM and disk consistent
         m_productManager.setStock(barcode, oldStock);
         if (errorMsg) {
             *errorMsg = "Failed to persist stock update to disk: " + saveErr + " (In-memory update rolled back).";
@@ -343,6 +470,8 @@ bool ProductBillingService::addProduct(const ProductInfo& product, std::string* 
         if (errorMsg) *errorMsg = "Failed to add product to catalog.";
         return false;
     }
+    std::string pngErr;
+    generateBarcodePng(product.barcode, &pngErr);
     return saveCatalog(errorMsg);
 }
 
@@ -351,12 +480,10 @@ bool ProductBillingService::commitOrderStock(const BillInfo& bill, std::string* 
         return true;
     }
 
-    // Prevent double stock deduction if this bill is already marked Paid
     if (bill.paymentStatus == "Paid") {
         return true;
     }
 
-    // 1. Pre-validate stock availability for all items in the bill
     for (const auto& item : bill.items) {
         const ProductBilling::Product* prod = m_productManager.findProductByBarcode(item.product.barcode);
         if (!prod) {
@@ -373,7 +500,6 @@ bool ProductBillingService::commitOrderStock(const BillInfo& bill, std::string* 
         }
     }
 
-    // 2. Record previous stock states for atomic rollback if disk persistence fails
     struct RollbackItem {
         std::string barcode;
         int previousStock;
@@ -388,10 +514,8 @@ bool ProductBillingService::commitOrderStock(const BillInfo& bill, std::string* 
         }
     }
 
-    // 3. Deduct stock in memory
     for (const auto& item : bill.items) {
         if (!m_productManager.reduceStock(item.product.barcode, item.quantity, errorMsg)) {
-            // Rollback in-memory state
             for (const auto& entry : history) {
                 m_productManager.setStock(entry.barcode, entry.previousStock);
             }
@@ -399,10 +523,8 @@ bool ProductBillingService::commitOrderStock(const BillInfo& bill, std::string* 
         }
     }
 
-    // 4. Persist updated inventory to Product.txt
     std::string saveErr;
     if (!saveCatalog(&saveErr)) {
-        // Rollback in-memory stock to prevent state inconsistency
         for (const auto& entry : history) {
             m_productManager.setStock(entry.barcode, entry.previousStock);
         }

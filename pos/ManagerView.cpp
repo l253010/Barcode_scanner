@@ -1,4 +1,6 @@
 #include "ManagerView.h"
+#include "ProductBillingService.h"
+#include "Theme.h"
 
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -24,44 +26,39 @@
 // Helper: build a styled button
 // ---------------------------------------------------------------------------
 QPushButton* ManagerView::makeButton(const QString& text, const QString& color, QWidget* parent) {
-    auto* btn = new QPushButton(text, parent);
-    btn->setCursor(Qt::PointingHandCursor);
-    QString hoverColor = color;
-    btn->setStyleSheet(
-        QString("QPushButton {"
-                "  background-color: %1;"
-                "  color: #FFFFFF;"
-                "  font-weight: 600;"
-                "  font-size: 13px;"
-                "  padding: 7px 16px;"
-                "  border-radius: 4px;"
-                "  border: none;"
-                "}"
-                "QPushButton:hover { background-color: %2; }"
-                "QPushButton:disabled { background-color: #9CA3AF; }").arg(color).arg(hoverColor)
-    );
-    return btn;
+    return POSTheme::makeActionButton(text, color, parent);
 }
 
 // ---------------------------------------------------------------------------
 // Constructor
 // ---------------------------------------------------------------------------
-ManagerView::ManagerView(IProductService* productService, QWidget* parent)
-    : QWidget(parent), m_productService(productService) {
-    // Seed a few default categories
-    m_categories.push_back({"Dairy & Milk",    "Fresh dairy products"});
-    m_categories.push_back({"Bakery & Bread",  "Baked goods"});
-    m_categories.push_back({"Grains & Rice",   "Grain staples"});
-    m_categories.push_back({"Beverages",       "Drinks and juices"});
-    m_categories.push_back({"Packaged Goods",  "Canned and packaged items"});
-    m_categories.push_back({"Bulk & Staples",  "Bulk purchased items"});
+ManagerView::ManagerView(IProductService* productService,
+                         ProductBillingService* billingService,
+                         QWidget* parent)
+    : QWidget(parent),
+      m_productService(productService),
+      m_billingService(billingService ? billingService : dynamic_cast<ProductBillingService*>(productService)) {
+    // Load categories directly from PCategory.txt
+    m_categories = CategoryStore::loadCategories();
 
-    // Seed a demo season
+    // Seed demo seasons
     m_seasons.push_back({"Eid Sale", "2026-03-20", "2026-04-05", 15.0, false});
     m_seasons.push_back({"Summer Clearance", "2026-06-01", "2026-06-30", 10.0, false});
 
     setupUi();
+    refreshCategoryTable();
     refreshCatalog();
+    refreshAccounts();
+}
+
+void ManagerView::setCurrentSection(int index) {
+    if (m_tabs && index >= 0 && index < m_tabs->count()) {
+        m_tabs->setCurrentIndex(index);
+    }
+}
+
+int ManagerView::currentSection() const {
+    return m_tabs ? m_tabs->currentIndex() : 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -77,38 +74,25 @@ void ManagerView::setupUi() {
     headerFrame->setStyleSheet(
         ".QFrame {"
         "  background-color: #FFFFFF;"
-        "  border-bottom: 1px solid #D1D5DB;"
+        "  border-bottom: 1px solid #E2E8F0;"
         "}"
-        "QLabel {"
-        "  border: none;"
-        "  background: transparent;"
-        "  padding: 0px;"
-        "}"
+        "QLabel { border: none; background: transparent; padding: 0px; }"
     );
     auto* headerLayout = new QHBoxLayout(headerFrame);
-    headerLayout->setContentsMargins(32, 16, 32, 16);
+    headerLayout->setContentsMargins(28, 16, 28, 16);
 
     auto* titleCol = new QVBoxLayout();
-    auto* titleLabel = new QLabel("Manager Dashboard", headerFrame);
-    titleLabel->setStyleSheet("font-size: 20px; font-weight: bold; color: #1E3A5F;");
-    auto* subtitleLabel = new QLabel("Category · Product · Inventory · Discount · Reports Management", headerFrame);
-    subtitleLabel->setStyleSheet("font-size: 12px; color: #4B5563;");
+    titleCol->setSpacing(2);
+    auto* titleLabel = new QLabel("Manager Console", headerFrame);
+    titleLabel->setStyleSheet("font-size: 20px; font-weight: 800; color: #0F172A;");
+    auto* subtitleLabel = new QLabel("Categories · Product Catalog · Inventory · Discounts · Reports · Staff Accounts", headerFrame);
+    subtitleLabel->setStyleSheet("font-size: 12px; color: #64748B;");
     titleCol->addWidget(titleLabel);
     titleCol->addWidget(subtitleLabel);
 
-    auto* backBtn = makeButton("← Dashboard", "#6B7280", headerFrame);
-    backBtn->setStyleSheet(
-        "QPushButton {"
-        "  background-color: #FFFFFF;"
-        "  border: 1px solid #D1D5DB;"
-        "  color: #1F2937;"
-        "  font-weight: 600;"
-        "  font-size: 13px;"
-        "  padding: 8px 16px;"
-        "  border-radius: 4px;"
-        "}"
-        "QPushButton:hover { background-color: #F3F4F6; }"
-    );
+    auto* backBtn = new QPushButton("← Manager Overview", headerFrame);
+    backBtn->setCursor(Qt::PointingHandCursor);
+    backBtn->setStyleSheet(POSTheme::buttonStyle("#FFFFFF", "#1E3A5F", "#CBD5E1", 8, 14, 6, 13));
     connect(backBtn, &QPushButton::clicked, this, &ManagerView::backToDashboardRequested);
 
     headerLayout->addLayout(titleCol);
@@ -121,24 +105,27 @@ void ManagerView::setupUi() {
     m_tabs->setStyleSheet(
         "QTabWidget::pane {"
         "  border: none;"
-        "  background-color: #F4F5F7;"
+        "  background-color: #F8FAFC;"
         "}"
         "QTabBar::tab {"
-        "  padding: 10px 20px;"
+        "  padding: 11px 20px;"
         "  font-size: 13px;"
         "  font-weight: 600;"
-        "  color: #4B5563;"
-        "  background-color: #E5E7EB;"
+        "  color: #64748B;"
+        "  background-color: #F1F5F9;"
         "  border: none;"
+        "  border-bottom: 2px solid #E2E8F0;"
         "  margin-right: 2px;"
         "}"
         "QTabBar::tab:selected {"
         "  background-color: #FFFFFF;"
         "  color: #1E3A5F;"
-        "  border-top: 3px solid #1E3A5F;"
+        "  border-bottom: 3px solid #2563EB;"
+        "  font-weight: 700;"
         "}"
-        "QTabBar::tab:hover {"
-        "  background-color: #F3F4F6;"
+        "QTabBar::tab:hover:!selected {"
+        "  background-color: #E2E8F0;"
+        "  color: #0F172A;"
         "}"
     );
 
@@ -147,6 +134,8 @@ void ManagerView::setupUi() {
     m_tabs->addTab(buildInventoryTab(), "Inventory");
     m_tabs->addTab(buildDiscountTab(),  "Discounts");
     m_tabs->addTab(buildReportsTab(),   "Reports");
+    m_tabs->addTab(buildAccountsTab(),  "Staff Accounts");
+    connect(m_tabs, &QTabWidget::currentChanged, this, &ManagerView::sectionChanged);
 
     rootLayout->addWidget(m_tabs, 1);
 }
@@ -155,31 +144,7 @@ void ManagerView::setupUi() {
 // Helper: standard table factory
 // ---------------------------------------------------------------------------
 static QTableWidget* makeTable(const QStringList& headers, QWidget* parent) {
-    auto* t = new QTableWidget(parent);
-    t->setColumnCount(headers.size());
-    t->setHorizontalHeaderLabels(headers);
-    t->setSelectionBehavior(QAbstractItemView::SelectRows);
-    t->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    t->setAlternatingRowColors(true);
-    t->verticalHeader()->hide();
-    t->horizontalHeader()->setStretchLastSection(true);
-    t->setStyleSheet(
-        "QTableWidget {"
-        "  background-color: #FFFFFF !important;"
-        "  color: #111827 !important;"
-        "  border: 1px solid #D1D5DB;"
-        "  gridline-color: #E5E7EB;"
-        "  font-size: 13px;"
-        "}"
-        "QHeaderView::section {"
-        "  background-color: #F3F4F6 !important;"
-        "  color: #1F2937 !important;"
-        "  font-weight: bold;"
-        "  padding: 7px;"
-        "  border: 1px solid #E5E7EB;"
-        "}"
-    );
-    return t;
+    return POSTheme::makeStyledTable(headers, parent, 40);
 }
 
 // ---------------------------------------------------------------------------
@@ -193,13 +158,15 @@ QWidget* ManagerView::buildCategoryTab() {
 
     // Left: table
     auto* leftCol = new QVBoxLayout();
-    auto* lTitle = new QLabel("Existing Categories", page);
-    lTitle->setStyleSheet("font-size: 15px; font-weight: bold; color: #1E3A5F;");
+    leftCol->setSpacing(10);
+    auto* lTitle = new QLabel("Product Categories (PCategory.txt)", page);
+    lTitle->setStyleSheet("font-size: 15px; font-weight: 700; color: #0F172A;");
     leftCol->addWidget(lTitle);
 
-    m_categoryTable = makeTable({"#", "Category Name", "Description"}, page);
+    m_categoryTable = makeTable({"Cat ID", "Acronym", "Category Name", "Description"}, page);
     m_categoryTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     m_categoryTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    m_categoryTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
     connect(m_categoryTable, &QTableWidget::itemSelectionChanged,
             this, &ManagerView::onCategoryTableSelectionChanged);
     leftCol->addWidget(m_categoryTable, 1);
@@ -207,50 +174,52 @@ QWidget* ManagerView::buildCategoryTab() {
 
     // Right: form
     auto* rightFrame = new QFrame(page);
-    rightFrame->setStyleSheet(
-        ".QFrame {"
-        "  background-color: #FFFFFF;"
-        "  border: 1px solid #D1D5DB;"
-        "  border-radius: 4px;"
-        "}"
-        "QLabel {"
-        "  border: none;"
-        "  background: transparent;"
-        "  padding: 0px;"
-        "}"
-    );
+    rightFrame->setStyleSheet(POSTheme::cardStyle("#FFFFFF", "#E2E8F0", 10));
     auto* rightLayout = new QVBoxLayout(rightFrame);
-    rightLayout->setContentsMargins(16, 16, 16, 16);
-    rightLayout->setSpacing(12);
+    rightLayout->setContentsMargins(20, 20, 20, 20);
+    rightLayout->setSpacing(14);
 
     auto* formTitle = new QLabel("Add / Edit Category", rightFrame);
-    formTitle->setStyleSheet("font-size: 15px; font-weight: bold; color: #1E3A5F;");
+    formTitle->setStyleSheet("font-size: 15px; font-weight: 700; color: #0F172A;");
     rightLayout->addWidget(formTitle);
+
+    auto* formHint = new QLabel(
+        "Categories use a 2-digit prefix ID (e.g., 10, 20, 70) stored in PCategory.txt and "
+        "automatically linked to generated product barcodes.", rightFrame);
+    formHint->setStyleSheet("font-size: 12px; color: #64748B;");
+    formHint->setWordWrap(true);
+    rightLayout->addWidget(formHint);
 
     auto* form = new QFormLayout();
     form->setSpacing(10);
 
+    m_catIdInput = new QLineEdit(rightFrame);
+    m_catIdInput->setPlaceholderText("Auto-assigned (e.g. 70)");
+    m_catIdInput->setMaxLength(2);
+    m_catIdInput->setStyleSheet(POSTheme::inputStyle());
+
     m_catNameInput = new QLineEdit(rightFrame);
-    m_catNameInput->setPlaceholderText("e.g. Dairy & Milk");
-    m_catNameInput->setStyleSheet(
-        "background-color: #FFFFFF; color: #111827; border: 1px solid #D1D5DB;"
-        "border-radius: 4px; padding: 6px 10px; font-size: 13px;"
-    );
+    m_catNameInput->setPlaceholderText("e.g. Frozen Foods");
+    m_catNameInput->setStyleSheet(POSTheme::inputStyle());
+
+    m_catAcrInput = new QLineEdit(rightFrame);
+    m_catAcrInput->setPlaceholderText("e.g. FROZEN (max 8, optional)");
+    m_catAcrInput->setMaxLength(8);
+    m_catAcrInput->setStyleSheet(POSTheme::inputStyle());
 
     m_catDescInput = new QLineEdit(rightFrame);
     m_catDescInput->setPlaceholderText("Short description (optional)");
-    m_catDescInput->setStyleSheet(
-        "background-color: #FFFFFF; color: #111827; border: 1px solid #D1D5DB;"
-        "border-radius: 4px; padding: 6px 10px; font-size: 13px;"
-    );
+    m_catDescInput->setStyleSheet(POSTheme::inputStyle());
 
+    form->addRow("2-Digit ID:",      m_catIdInput);
     form->addRow("Category Name *:", m_catNameInput);
-    form->addRow("Description:", m_catDescInput);
+    form->addRow("Acronym:",         m_catAcrInput);
+    form->addRow("Description:",     m_catDescInput);
     rightLayout->addLayout(form);
 
     auto* btnRow = new QHBoxLayout();
-    m_addCatBtn  = makeButton("Add Category",  "#166534", rightFrame);
-    m_editCatBtn = makeButton("Save Edit",      "#0284C7", rightFrame);
+    m_addCatBtn  = makeButton("+ Add Category", "#059669", rightFrame);
+    m_editCatBtn = makeButton("Save Edit",      "#2563EB", rightFrame);
     m_editCatBtn->setEnabled(false);
     connect(m_addCatBtn,  &QPushButton::clicked, this, &ManagerView::onAddCategoryClicked);
     connect(m_editCatBtn, &QPushButton::clicked, this, &ManagerView::onEditCategoryClicked);
@@ -259,7 +228,7 @@ QWidget* ManagerView::buildCategoryTab() {
     rightLayout->addLayout(btnRow);
 
     m_catStatusLabel = new QLabel("", rightFrame);
-    m_catStatusLabel->setStyleSheet("font-size: 12px; color: #166534;");
+    m_catStatusLabel->setStyleSheet("font-size: 12px; color: #059669; font-weight: 600;");
     m_catStatusLabel->setWordWrap(true);
     rightLayout->addWidget(m_catStatusLabel);
     rightLayout->addStretch();
@@ -564,6 +533,189 @@ QWidget* ManagerView::buildReportsTab() {
 }
 
 // ---------------------------------------------------------------------------
+// Tab 5 – Staff Accounts
+// ---------------------------------------------------------------------------
+QWidget* ManagerView::buildAccountsTab() {
+    auto* page = new QWidget();
+    auto* mainLayout = new QHBoxLayout(page);
+    mainLayout->setContentsMargins(24, 20, 24, 20);
+    mainLayout->setSpacing(20);
+
+    // Left: table
+    auto* leftCol = new QVBoxLayout();
+    leftCol->setSpacing(10);
+    auto* lTitle = new QLabel("Registered Store Accounts (Accounts.txt)", page);
+    lTitle->setStyleSheet("font-size: 15px; font-weight: 700; color: #0F172A;");
+    leftCol->addWidget(lTitle);
+
+    m_accountTable = makeTable({"Username", "Display Name", "Role", "Status"}, page);
+    m_accountTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    m_accountTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
+    m_accountTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+    leftCol->addWidget(m_accountTable, 1);
+
+    auto* accActions = new QHBoxLayout();
+    auto* resetPwdBtn = makeButton("Reset Selected Password", "#2563EB", page);
+    auto* deleteAccBtn = makeButton("Delete Selected Account", "#DC2626", page);
+    connect(resetPwdBtn, &QPushButton::clicked, this, &ManagerView::onResetAccountPasswordClicked);
+    connect(deleteAccBtn, &QPushButton::clicked, this, &ManagerView::onDeleteAccountClicked);
+    accActions->addWidget(resetPwdBtn);
+    accActions->addWidget(deleteAccBtn);
+    accActions->addStretch();
+    leftCol->addLayout(accActions);
+    mainLayout->addLayout(leftCol, 2);
+
+    // Right: Add Account Card
+    auto* rightFrame = new QFrame(page);
+    rightFrame->setStyleSheet(POSTheme::cardStyle("#FFFFFF", "#E2E8F0", 10));
+    auto* rightLayout = new QVBoxLayout(rightFrame);
+    rightLayout->setContentsMargins(20, 20, 20, 20);
+    rightLayout->setSpacing(14);
+
+    auto* formTitle = new QLabel("Create Staff Account", rightFrame);
+    formTitle->setStyleSheet("font-size: 15px; font-weight: 700; color: #0F172A;");
+    rightLayout->addWidget(formTitle);
+
+    auto* formHint = new QLabel(
+        "Create separate Cashier or Manager accounts. Each role sees its own dedicated panel at login.",
+        rightFrame);
+    formHint->setStyleSheet("font-size: 12px; color: #64748B;");
+    formHint->setWordWrap(true);
+    rightLayout->addWidget(formHint);
+
+    auto* form = new QFormLayout();
+    form->setSpacing(10);
+
+    m_accUsernameInput = new QLineEdit(rightFrame);
+    m_accUsernameInput->setPlaceholderText("e.g. cashier3");
+    m_accUsernameInput->setStyleSheet(POSTheme::inputStyle());
+
+    m_accDisplayInput = new QLineEdit(rightFrame);
+    m_accDisplayInput->setPlaceholderText("e.g. Hamza (Counter 03)");
+    m_accDisplayInput->setStyleSheet(POSTheme::inputStyle());
+
+    m_accPasswordInput = new QLineEdit(rightFrame);
+    m_accPasswordInput->setPlaceholderText("Initial password");
+    m_accPasswordInput->setEchoMode(QLineEdit::Password);
+    m_accPasswordInput->setStyleSheet(POSTheme::inputStyle());
+
+    m_accRoleCombo = new QComboBox(rightFrame);
+    m_accRoleCombo->addItems({"Cashier", "Manager"});
+    m_accRoleCombo->setStyleSheet(POSTheme::inputStyle());
+
+    form->addRow("Username *:",     m_accUsernameInput);
+    form->addRow("Display Name:",   m_accDisplayInput);
+    form->addRow("Password *:",     m_accPasswordInput);
+    form->addRow("Account Role *:", m_accRoleCombo);
+    rightLayout->addLayout(form);
+
+    auto* createAccBtn = makeButton("+ Create Account", "#059669", rightFrame);
+    connect(createAccBtn, &QPushButton::clicked, this, &ManagerView::onAddAccountClicked);
+    rightLayout->addWidget(createAccBtn);
+
+    m_accStatusLabel = new QLabel("", rightFrame);
+    m_accStatusLabel->setStyleSheet("font-size: 12px; color: #059669; font-weight: 600;");
+    m_accStatusLabel->setWordWrap(true);
+    rightLayout->addWidget(m_accStatusLabel);
+    rightLayout->addStretch();
+
+    mainLayout->addWidget(rightFrame, 1);
+    return page;
+}
+
+void ManagerView::refreshAccounts() {
+    if (!m_accountTable) return;
+    auto accounts = AccountStore::loadAccounts();
+    m_accountTable->setRowCount(static_cast<int>(accounts.size()));
+    for (int i = 0; i < static_cast<int>(accounts.size()); ++i) {
+        const auto& a = accounts[i];
+        auto* uItem = new QTableWidgetItem(QString::fromStdString(a.username));
+        uItem->setFont(QFont("", -1, QFont::Bold));
+        auto* dItem = new QTableWidgetItem(QString::fromStdString(a.displayName));
+        auto* rItem = new QTableWidgetItem(QString::fromStdString(a.role));
+        rItem->setTextAlignment(Qt::AlignCenter);
+        rItem->setFont(QFont("", -1, QFont::Bold));
+        rItem->setForeground(QBrush(a.role == "Manager" ? QColor("#1E3A5F") : QColor("#059669")));
+        auto* sItem = new QTableWidgetItem("Active");
+        sItem->setTextAlignment(Qt::AlignCenter);
+        sItem->setForeground(QBrush(QColor("#059669")));
+
+        m_accountTable->setItem(i, 0, uItem);
+        m_accountTable->setItem(i, 1, dItem);
+        m_accountTable->setItem(i, 2, rItem);
+        m_accountTable->setItem(i, 3, sItem);
+    }
+}
+
+void ManagerView::onAddAccountClicked() {
+    UserAccount acc;
+    acc.username    = m_accUsernameInput->text().trimmed().toStdString();
+    acc.displayName = m_accDisplayInput->text().trimmed().toStdString();
+    acc.password    = m_accPasswordInput->text().toStdString();
+    acc.role        = m_accRoleCombo->currentText().toStdString();
+
+    std::string err;
+    if (!AccountStore::addAccount(acc, &err)) {
+        m_accStatusLabel->setStyleSheet("font-size: 12px; color: #DC2626; font-weight: 600;");
+        m_accStatusLabel->setText(QString::fromStdString(err));
+        return;
+    }
+
+    m_accUsernameInput->clear();
+    m_accDisplayInput->clear();
+    m_accPasswordInput->clear();
+    refreshAccounts();
+    m_accStatusLabel->setStyleSheet("font-size: 12px; color: #059669; font-weight: 600;");
+    m_accStatusLabel->setText(QString("Account '%1' (%2) saved to Accounts.txt.")
+                                  .arg(QString::fromStdString(acc.username))
+                                  .arg(QString::fromStdString(acc.role)));
+}
+
+void ManagerView::onResetAccountPasswordClicked() {
+    int row = m_accountTable->currentRow();
+    if (row < 0 || !m_accountTable->item(row, 0)) {
+        QMessageBox::information(this, "Select Account", "Please select an account row first.");
+        return;
+    }
+    QString uname = m_accountTable->item(row, 0)->text();
+    bool ok = false;
+    QString newPwd = QInputDialog::getText(this, "Reset Password",
+        QString("Enter new password for '%1':").arg(uname),
+        QLineEdit::Password, "", &ok);
+    if (!ok || newPwd.isEmpty()) return;
+
+    std::string err;
+    if (AccountStore::resetPassword(uname.toStdString(), newPwd.toStdString(), &err)) {
+        m_accStatusLabel->setStyleSheet("font-size: 12px; color: #059669; font-weight: 600;");
+        m_accStatusLabel->setText(QString("Password updated for '%1'.").arg(uname));
+    } else {
+        QMessageBox::warning(this, "Reset Failed", QString::fromStdString(err));
+    }
+}
+
+void ManagerView::onDeleteAccountClicked() {
+    int row = m_accountTable->currentRow();
+    if (row < 0 || !m_accountTable->item(row, 0)) {
+        QMessageBox::information(this, "Select Account", "Please select an account row first.");
+        return;
+    }
+    QString uname = m_accountTable->item(row, 0)->text();
+    auto res = QMessageBox::question(this, "Delete Account",
+        QString("Delete staff account '%1'?").arg(uname),
+        QMessageBox::Yes | QMessageBox::No);
+    if (res != QMessageBox::Yes) return;
+
+    std::string err;
+    if (AccountStore::removeAccount(uname.toStdString(), &err)) {
+        refreshAccounts();
+        m_accStatusLabel->setStyleSheet("font-size: 12px; color: #059669; font-weight: 600;");
+        m_accStatusLabel->setText(QString("Account '%1' removed.").arg(uname));
+    } else {
+        QMessageBox::warning(this, "Delete Failed", QString::fromStdString(err));
+    }
+}
+
+// ---------------------------------------------------------------------------
 // refreshCatalog – called by MainWindow after payment / stock update
 // ---------------------------------------------------------------------------
 void ManagerView::refreshCatalog() {
@@ -579,13 +731,18 @@ void ManagerView::refreshCatalog() {
 void ManagerView::refreshCategoryTable() {
     m_categoryTable->setRowCount(static_cast<int>(m_categories.size()));
     for (int i = 0; i < static_cast<int>(m_categories.size()); ++i) {
-        auto* num  = new QTableWidgetItem(QString::number(i + 1));
-        auto* name = new QTableWidgetItem(m_categories[i].name);
-        auto* desc = new QTableWidgetItem(m_categories[i].description);
-        num->setTextAlignment(Qt::AlignCenter);
-        m_categoryTable->setItem(i, 0, num);
-        m_categoryTable->setItem(i, 1, name);
-        m_categoryTable->setItem(i, 2, desc);
+        auto* idItem   = new QTableWidgetItem(QString::fromStdString(m_categories[i].id));
+        auto* acrItem  = new QTableWidgetItem(QString::fromStdString(m_categories[i].acronym));
+        auto* nameItem = new QTableWidgetItem(QString::fromStdString(m_categories[i].name));
+        auto* descItem = new QTableWidgetItem(QString::fromStdString(m_categories[i].description));
+        idItem->setTextAlignment(Qt::AlignCenter);
+        idItem->setFont(QFont("", -1, QFont::Bold));
+        acrItem->setTextAlignment(Qt::AlignCenter);
+        acrItem->setForeground(QBrush(QColor("#1E3A5F")));
+        m_categoryTable->setItem(i, 0, idItem);
+        m_categoryTable->setItem(i, 1, acrItem);
+        m_categoryTable->setItem(i, 2, nameItem);
+        m_categoryTable->setItem(i, 3, descItem);
     }
 }
 
@@ -723,8 +880,10 @@ void ManagerView::onCategoryTableSelectionChanged() {
     bool sel = (row >= 0 && row < static_cast<int>(m_categories.size()));
     m_editCatBtn->setEnabled(sel);
     if (sel) {
-        m_catNameInput->setText(m_categories[row].name);
-        m_catDescInput->setText(m_categories[row].description);
+        m_catIdInput->setText(QString::fromStdString(m_categories[row].id));
+        m_catAcrInput->setText(QString::fromStdString(m_categories[row].acronym));
+        m_catNameInput->setText(QString::fromStdString(m_categories[row].name));
+        m_catDescInput->setText(QString::fromStdString(m_categories[row].description));
     }
 }
 
@@ -736,18 +895,59 @@ void ManagerView::onAddCategoryClicked() {
         return;
     }
     for (const auto& c : m_categories) {
-        if (c.name.toLower() == name.toLower()) {
+        if (QString::fromStdString(c.name).toLower() == name.toLower()) {
             m_catStatusLabel->setStyleSheet("font-size: 12px; color: #DC2626;");
             m_catStatusLabel->setText("A category with this name already exists.");
             return;
         }
     }
-    m_categories.push_back({name, m_catDescInput->text().trimmed()});
+
+    QString idText = m_catIdInput->text().trimmed();
+    std::string idStr;
+    if (idText.isEmpty()) {
+        idStr = CategoryStore::generateNextCategoryId(m_categories);
+    } else {
+        bool ok = false;
+        int idVal = idText.toInt(&ok);
+        if (!ok || idVal < 10 || idVal > 99) {
+            m_catStatusLabel->setStyleSheet("font-size: 12px; color: #DC2626;");
+            m_catStatusLabel->setText("Category ID must be a 2-digit number (10-99).");
+            return;
+        }
+        idStr = std::to_string(idVal);
+        for (const auto& c : m_categories) {
+            if (c.id == idStr) {
+                m_catStatusLabel->setStyleSheet("font-size: 12px; color: #DC2626;");
+                m_catStatusLabel->setText(QString("Category ID '%1' is already in use.").arg(idText));
+                return;
+            }
+        }
+    }
+
+    QString acrText = m_catAcrInput->text().trimmed().toUpper();
+    std::string acrStr = acrText.isEmpty()
+        ? CategoryStore::makeAcronymFromName(name.toStdString())
+        : acrText.toStdString();
+    QString descText = m_catDescInput->text().trimmed();
+    std::string descStr = descText.isEmpty() ? (name.toStdString() + " (" + acrStr + ")") : descText.toStdString();
+
+    m_categories.push_back({idStr, name.toStdString(), acrStr, descStr});
+    std::string saveErr;
+    if (!CategoryStore::saveCategories(m_categories, &saveErr)) {
+        m_catStatusLabel->setStyleSheet("font-size: 12px; color: #DC2626;");
+        m_catStatusLabel->setText(QString::fromStdString(saveErr));
+        return;
+    }
+
     refreshCategoryTable();
+    m_catIdInput->clear();
+    m_catAcrInput->clear();
     m_catNameInput->clear();
     m_catDescInput->clear();
-    m_catStatusLabel->setStyleSheet("font-size: 12px; color: #166534;");
-    m_catStatusLabel->setText(QString("Category '%1' added successfully.").arg(name));
+    m_catStatusLabel->setStyleSheet("font-size: 12px; color: #059669; font-weight: 600;");
+    m_catStatusLabel->setText(QString("Category '%1' (ID: %2, %3) saved to PCategory.txt.")
+                                  .arg(name).arg(QString::fromStdString(idStr)).arg(QString::fromStdString(acrStr)));
+    emit catalogUpdated();
 }
 
 void ManagerView::onEditCategoryClicked() {
@@ -763,11 +963,35 @@ void ManagerView::onEditCategoryClicked() {
         m_catStatusLabel->setText("Category name cannot be empty.");
         return;
     }
-    m_categories[row].name = name;
-    m_categories[row].description = m_catDescInput->text().trimmed();
+
+    QString idText = m_catIdInput->text().trimmed();
+    if (!idText.isEmpty()) {
+        bool ok = false;
+        int idVal = idText.toInt(&ok);
+        if (!ok || idVal < 10 || idVal > 99) {
+            m_catStatusLabel->setStyleSheet("font-size: 12px; color: #DC2626;");
+            m_catStatusLabel->setText("Category ID must be a 2-digit number (10-99).");
+            return;
+        }
+        m_categories[row].id = std::to_string(idVal);
+    }
+    QString acrText = m_catAcrInput->text().trimmed().toUpper();
+    m_categories[row].acronym = acrText.isEmpty()
+        ? CategoryStore::makeAcronymFromName(name.toStdString())
+        : acrText.toStdString();
+    m_categories[row].name = name.toStdString();
+    QString descText = m_catDescInput->text().trimmed();
+    m_categories[row].description = descText.isEmpty()
+        ? (name.toStdString() + " (" + m_categories[row].acronym + ")")
+        : descText.toStdString();
+
+    std::string saveErr;
+    CategoryStore::saveCategories(m_categories, &saveErr);
     refreshCategoryTable();
-    m_catStatusLabel->setStyleSheet("font-size: 12px; color: #166534;");
-    m_catStatusLabel->setText(QString("Category updated to '%1'.").arg(name));
+    refreshCatalog();
+    m_catStatusLabel->setStyleSheet("font-size: 12px; color: #059669; font-weight: 600;");
+    m_catStatusLabel->setText(QString("Category updated to '%1' and synced to PCategory.txt.").arg(name));
+    emit catalogUpdated();
 }
 
 // ---------------------------------------------------------------------------
@@ -881,18 +1105,13 @@ void ManagerView::showProductDialog(bool isEdit, const ProductInfo& existing) {
     };
 
     auto getCategoryPrefix = [&](const QString& catName) -> int {
-        if (catName.contains("Dairy", Qt::CaseInsensitive)) return 10;
-        if (catName.contains("Bakery", Qt::CaseInsensitive) || catName.contains("Bread", Qt::CaseInsensitive)) return 20;
-        if (catName.contains("Grain", Qt::CaseInsensitive) || catName.contains("Rice", Qt::CaseInsensitive)) return 30;
-        if (catName.contains("Beverage", Qt::CaseInsensitive) || catName.contains("Drink", Qt::CaseInsensitive)) return 40;
-        if (catName.contains("Package", Qt::CaseInsensitive)) return 50;
-        if (catName.contains("Bulk", Qt::CaseInsensitive) || catName.contains("Staple", Qt::CaseInsensitive)) return 60;
-        for (int i = 0; i < static_cast<int>(m_categories.size()); ++i) {
-            if (m_categories[i].name.compare(catName, Qt::CaseInsensitive) == 0) {
-                return (i + 1) * 10;
+        for (const auto& c : m_categories) {
+            if (QString::fromStdString(c.name).compare(catName, Qt::CaseInsensitive) == 0) {
+                int val = std::atoi(c.id.c_str());
+                if (val >= 10 && val <= 99) return val;
             }
         }
-        return 70;
+        return CategoryStore::getPrefixForCategory(catName.toStdString());
     };
 
     auto generateBarcodeForCategory = [&](const QString& catName) -> QString {
@@ -929,11 +1148,8 @@ void ManagerView::showProductDialog(bool isEdit, const ProductInfo& existing) {
 
     // Category combo
     auto* catCombo = new QComboBox(&dlg);
-    catCombo->setStyleSheet(
-        "background-color: #FFFFFF; color: #111827; border: 1px solid #D1D5DB;"
-        "border-radius: 4px; padding: 6px 10px; font-size: 13px;"
-    );
-    for (const auto& c : m_categories) catCombo->addItem(c.name);
+    catCombo->setStyleSheet(POSTheme::inputStyle());
+    for (const auto& c : m_categories) catCombo->addItem(QString::fromStdString(c.name));
     int catIdx = 0;
     for (int k = 0; k < catCombo->count(); ++k) {
         if (catCombo->itemText(k) == QString::fromStdString(existing.category)) {
@@ -1052,28 +1268,25 @@ void ManagerView::showProductDialog(bool isEdit, const ProductInfo& existing) {
 
         std::string err;
         if (m_productService) {
-            if (!isEdit) {
-                if (existing.id <= 0) {
-                    updated.id = static_cast<int>(m_productService->getAllProducts().size()) + 101;
+            if (!isEdit && existing.id <= 0) {
+                int maxId = 100;
+                for (const auto& p : m_productService->getAllProducts()) {
+                    if (p.id > maxId) maxId = p.id;
                 }
-                if (!m_productService->addProduct(updated, &err)) {
-                    msgLabel->setText(err.empty() ? "Failed to add product to catalog." : QString::fromStdString(err));
-                    return;
-                }
-            } else {
-                // For edit: update stock which IS available
-                if (!m_productService->updateProductStock(updated.barcode, updated.availableQuantity, &err)) {
-                    msgLabel->setText(QString::fromStdString(err));
-                    return;
-                }
+                updated.id = maxId + 1;
+            }
+            if (!m_productService->addProduct(updated, &err)) {
+                msgLabel->setText(err.empty() ? "Failed to save product to catalog." : QString::fromStdString(err));
+                return;
             }
         }
         dlg.accept();
         refreshCatalog();
+        emit catalogUpdated();
         QMessageBox::information(this, isEdit ? "Product Updated" : "Product Added",
             isEdit ?
-            QString("Stock for '%1' updated to %2.").arg(name).arg(stockSpin->value()) :
-            QString("Product '%1' (Barcode: %2) successfully added and saved to catalog.").arg(name).arg(barcode));
+            QString("Product '%1' (Barcode: %2) updated and saved to Product.txt.").arg(name).arg(barcode) :
+            QString("Product '%1' (Barcode: %2) added to Product.txt and barcode PNG generated.").arg(name).arg(barcode));
     });
     connect(btns, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
     dlg.exec();
@@ -1135,6 +1348,7 @@ void ManagerView::onUpdateStockClicked() {
     std::string err;
     if (m_productService && m_productService->updateProductStock(barcode, newStock, &err)) {
         refreshCatalog();
+        emit catalogUpdated();
         QMessageBox::information(this, "Stock Updated",
             QString("Stock for '%1' updated to %2 and saved.").arg(productName).arg(newStock));
     } else {
@@ -1259,7 +1473,8 @@ void ManagerView::showSeasonDialog(bool isEdit, int index) {
 
         dlg.accept();
         refreshSeasonTable();
-        m_discountStatusLabel->setStyleSheet("font-size: 12px; color: #166534;");
+        syncActiveSeasonalDiscountToBilling();
+        m_discountStatusLabel->setStyleSheet("font-size: 12px; color: #059669; font-weight: 600;");
         m_discountStatusLabel->setText(isEdit ?
             QString("Season '%1' updated.").arg(name) :
             QString("Season '%1' added.").arg(name));
@@ -1268,15 +1483,38 @@ void ManagerView::showSeasonDialog(bool isEdit, int index) {
     dlg.exec();
 }
 
+void ManagerView::syncActiveSeasonalDiscountToBilling() {
+    double activePct = 0.0;
+    QString activeName;
+    for (const auto& s : m_seasons) {
+        if (s.active) {
+            activePct = s.discountPercent;
+            activeName = s.name;
+            break;
+        }
+    }
+    if (m_billingService) {
+        m_billingService->setSeasonalDiscount(activePct, activeName.toStdString());
+    }
+    emit discountsUpdated();
+}
+
 void ManagerView::onToggleSeasonClicked() {
     int row = m_seasonTable->currentRow();
     if (row < 0 || row >= static_cast<int>(m_seasons.size())) return;
-    m_seasons[row].active = !m_seasons[row].active;
+    bool newState = !m_seasons[row].active;
+    if (newState) {
+        // Keep a single active seasonal campaign at a time for predictable billing
+        for (auto& s : m_seasons) s.active = false;
+    }
+    m_seasons[row].active = newState;
     refreshSeasonTable();
-    m_discountStatusLabel->setStyleSheet("font-size: 12px; color: #166534;");
+    syncActiveSeasonalDiscountToBilling();
+    m_discountStatusLabel->setStyleSheet("font-size: 12px; color: #059669; font-weight: 600;");
     m_discountStatusLabel->setText(
-        QString("Season '%1' is now %2.")
+        QString("Season '%1' (%2%) is now %3 and synced to Cashier Billing.")
         .arg(m_seasons[row].name)
+        .arg(m_seasons[row].discountPercent, 0, 'f', 1)
         .arg(m_seasons[row].active ? "ACTIVE" : "inactive"));
     m_toggleSeasonBtn->setText(m_seasons[row].active ? "Deactivate Season" : "Activate Season");
 }
@@ -1284,20 +1522,22 @@ void ManagerView::onToggleSeasonClicked() {
 void ManagerView::onApplySpecialDiscountClicked() {
     double val = m_specialDiscountSpin->value();
     m_currentSpecialDiscount = val;
+    if (m_billingService) {
+        m_billingService->setSpecialDiscount(val);
+    }
     if (val <= 0.0) {
         m_specialDiscountLabel->setText("Special discount cleared (0%). No global discount active.");
-        m_discountStatusLabel->setText("Special discount removed.");
+        m_discountStatusLabel->setStyleSheet("font-size: 12px; color: #475569;");
+        m_discountStatusLabel->setText("Special discount removed from billing.");
     } else {
         m_specialDiscountLabel->setText(
             QString("ACTIVE: %1% special discount applied to all new bills.")
             .arg(val, 0, 'f', 2));
-        m_discountStatusLabel->setStyleSheet("font-size: 12px; color: #166534;");
+        m_discountStatusLabel->setStyleSheet("font-size: 12px; color: #059669; font-weight: 600;");
         m_discountStatusLabel->setText(
-            QString("Special discount of %1% is now active.").arg(val, 0, 'f', 2));
+            QString("Special discount of %1% is now LIVE in Cashier checkout.").arg(val, 0, 'f', 2));
     }
-    // NOTE: Connecting this discount value to the billing engine (Billing.h's setBillDiscount)
-    // is Eman 2's billing backend responsibility. The GUI is ready; integration point is
-    // ProductBillingService::generateBill() where BillDiscount can be applied.
+    emit discountsUpdated();
 }
 
 // ---------------------------------------------------------------------------

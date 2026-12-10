@@ -15,24 +15,37 @@
 #include <QFrame>
 #include <QTextEdit>
 #include "POSInterfaces.h"
+#include "CategoryStore.h"
+#include "AccountStore.h"
 
-// ManagerView – Increment 3
-// Tabbed Manager Dashboard covering:
-//   Tab 0: Category Management
-//   Tab 1: Product Management
+class ProductBillingService;
+
+// ManagerView
+// Admin workspace covering:
+//   Tab 0: Category Management (PCategory.txt)
+//   Tab 1: Product Management (Product.txt + Auto Barcode PNGs)
 //   Tab 2: Inventory Management
-//   Tab 3: Discount Management
+//   Tab 3: Discount Management (Seasonal + Special wired to ProductBillingService)
 //   Tab 4: Reports
+//   Tab 5: Staff Accounts (Accounts.txt)
 class ManagerView : public QWidget {
     Q_OBJECT
 
 public:
-    explicit ManagerView(IProductService* productService, QWidget* parent = nullptr);
+    explicit ManagerView(IProductService* productService,
+                         ProductBillingService* billingService = nullptr,
+                         QWidget* parent = nullptr);
     void refreshCatalog();
+    void refreshAccounts();
+    void setCurrentSection(int index);
+    int  currentSection() const;
 
 signals:
     void inspectProductRequested(const std::string& barcode);
     void backToDashboardRequested();
+    void sectionChanged(int index);
+    void catalogUpdated();
+    void discountsUpdated();
 
 private slots:
     // Category tab
@@ -62,13 +75,21 @@ private slots:
     void onGenerateReportClicked();
     void onCustomDateRangeClicked();
 
+    // Staff Accounts tab
+    void onAddAccountClicked();
+    void onResetAccountPasswordClicked();
+    void onDeleteAccountClicked();
+
 private:
-    IProductService* m_productService;
+    IProductService*       m_productService{nullptr};
+    ProductBillingService* m_billingService{nullptr};
 
     QTabWidget* m_tabs{nullptr};
 
     // ---- Category Tab ----
     QTableWidget* m_categoryTable{nullptr};
+    QLineEdit*    m_catIdInput{nullptr};
+    QLineEdit*    m_catAcrInput{nullptr};
     QLineEdit*    m_catNameInput{nullptr};
     QLineEdit*    m_catDescInput{nullptr};
     QPushButton*  m_addCatBtn{nullptr};
@@ -88,15 +109,15 @@ private:
     QLabel*       m_inventorySummaryLabel{nullptr};
 
     // ---- Discount Tab ----
-    QTableWidget* m_seasonTable{nullptr};
-    QLabel*       m_discountStatusLabel{nullptr};
-    QLabel*       m_specialDiscountLabel{nullptr};
+    QTableWidget*   m_seasonTable{nullptr};
+    QLabel*         m_discountStatusLabel{nullptr};
+    QLabel*         m_specialDiscountLabel{nullptr};
     QDoubleSpinBox* m_specialDiscountSpin{nullptr};
-    QPushButton*  m_applySpecialBtn{nullptr};
-    QPushButton*  m_addSeasonBtn{nullptr};
-    QPushButton*  m_editSeasonBtn{nullptr};
-    QPushButton*  m_toggleSeasonBtn{nullptr};
-    double        m_currentSpecialDiscount{0.0};
+    QPushButton*    m_applySpecialBtn{nullptr};
+    QPushButton*    m_addSeasonBtn{nullptr};
+    QPushButton*    m_editSeasonBtn{nullptr};
+    QPushButton*    m_toggleSeasonBtn{nullptr};
+    double          m_currentSpecialDiscount{0.0};
 
     // ---- Reports Tab ----
     QComboBox*    m_reportTypeCombo{nullptr};
@@ -105,12 +126,14 @@ private:
     QTableWidget* m_reportTable{nullptr};
     QLabel*       m_reportSummaryLabel{nullptr};
 
-    // Internal data structures for categories and seasons (simple in-memory, since
-    // Eman's backend category module is not yet integrated)
-    struct CategoryRecord {
-        QString name;
-        QString description;
-    };
+    // ---- Staff Accounts Tab ----
+    QTableWidget* m_accountTable{nullptr};
+    QLineEdit*    m_accUsernameInput{nullptr};
+    QLineEdit*    m_accDisplayInput{nullptr};
+    QLineEdit*    m_accPasswordInput{nullptr};
+    QComboBox*    m_accRoleCombo{nullptr};
+    QLabel*       m_accStatusLabel{nullptr};
+
     struct SeasonRecord {
         QString name;
         QString startDate;
@@ -118,8 +141,8 @@ private:
         double  discountPercent{0.0};
         bool    active{false};
     };
-    std::vector<CategoryRecord> m_categories;
-    std::vector<SeasonRecord>   m_seasons;
+    std::vector<CategoryEntry> m_categories;
+    std::vector<SeasonRecord>  m_seasons;
 
     // Helper methods
     void setupUi();
@@ -128,15 +151,16 @@ private:
     QWidget* buildInventoryTab();
     QWidget* buildDiscountTab();
     QWidget* buildReportsTab();
+    QWidget* buildAccountsTab();
 
     void refreshCategoryTable();
     void refreshProductTable(const std::vector<ProductInfo>& products);
     void refreshInventoryTable(const std::vector<ProductInfo>& products);
     void refreshSeasonTable();
+    void syncActiveSeasonalDiscountToBilling();
 
     void generateReport(int type, const QString& from = QString(), const QString& to = QString());
     void showProductDialog(bool isEdit, const ProductInfo& existing = ProductInfo{});
-    void showCategoryDialog(bool isEdit, int index = -1);
     void showSeasonDialog(bool isEdit, int index = -1);
 
     QPushButton* makeButton(const QString& text, const QString& color, QWidget* parent);

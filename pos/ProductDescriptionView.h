@@ -41,6 +41,8 @@ class ProductDescriptionView : public QWidget {
 public:
     explicit ProductDescriptionView(IProductService* productService, ICameraScannerService* cameraService = nullptr, QWidget* parent = nullptr);
     void displayProduct(const std::string& barcode);
+    void refreshCatalog();
+    void setManagerMode(bool isManager);
 
 signals:
     void addProductToCart(const ProductInfo& product);
@@ -77,6 +79,8 @@ private:
 
     BarcodeDisplayWidget* m_barcodeWidget{nullptr};
     QPushButton*          m_addToCartBtn{nullptr};
+    QPushButton*          m_backBtn{nullptr};
+    bool                  m_managerMode{false};
 
     void setupUi();
     void updateFields(const ProductInfo& prod);

@@ -1,17 +1,17 @@
 PRD-101 100001 MILK-1L Organic Whole Milk 1L count 3.49 0.1745 0.00 50 barcodes/barcode_100001.png #
 PRD-102 100002 YOG-500 Greek Yogurt 500g count 2.99 0.1495 0.00 35 barcodes/barcode_100002.png #
 PRD-103 100003 EGGS-12 Farm Fresh Large Eggs 12pk count 4.25 0.2125 0.00 30 barcodes/barcode_100003.png #
-PRD-104 100004 CHS-200 Cheddar Cheese Block 200g count 5.50 0.275 0.00 23 barcodes/barcode_100004.png #
+PRD-104 100004 CHS-200 Cheddar Cheese Block 200g count 5.50 0.275 0.00 22 barcodes/barcode_100004.png #
 PRD-105 100005 BTR-250 Pure Creamery Butter 250g count 3.80 0.19 0.00 40 barcodes/barcode_100005.png #
 PRD-201 200001 BREAD-W Whole Grain Wheat Bread count 2.89 0.00 0.00 40 barcodes/barcode_200001.png #
 PRD-202 200002 BREAD-WH Classic White Bread count 2.49 0.00 0.00 45 barcodes/barcode_200002.png #
 PRD-203 200003 CROIS-4 All Butter Croissants 4pk count 4.99 0.2495 0.00 20 barcodes/barcode_200003.png #
 PRD-204 200004 BGL-6 Plain Bagels 6pk count 3.75 0.00 0.00 25 barcodes/barcode_200004.png #
 PRD-301 300001 RICE-2K Basmati Long Grain Rice 2kg weight 8.75 0.00 0.00 35 barcodes/barcode_300001.png #
-PRD-302 300002 FLR-5K Premium Whole Wheat Flour 5kg weight 6.50 0.00 0.00 30 barcodes/barcode_300002.png #
+PRD-302 300002 FLR-5K Premium Whole Wheat Flour 5kg weight 6.50 0.00 0.00 28 barcodes/barcode_300002.png #
 PRD-303 300003 OATS-1K Rolled Oats 1kg weight 4.20 0.00 0.00 40 barcodes/barcode_300003.png #
 PRD-304 300004 PSTA-500 Penne Rigate Pasta 500g count 1.85 0.00 0.00 60 barcodes/barcode_300004.png #
-PRD-401 400001 WAT-500 Natural Spring Water 500ml count 1.20 0.00 0.00 100 barcodes/barcode_400001.png #
+PRD-401 400001 WAT-500 Natural Spring Water 500ml count 1.20 0.00 0.00 99 barcodes/barcode_400001.png #
 PRD-402 400002 COF-250 Arabica Dark Roast Coffee 250g weight 7.99 0.6392 0.00 25 barcodes/barcode_400002.png #
 PRD-403 400003 TEA-100 Black Tea Bags 100ct count 5.25 0.2625 0.00 50 barcodes/barcode_400003.png #
 PRD-404 400004 ORG-1L Fresh Orange Juice 1L count 3.99 0.1995 0.00 30 barcodes/barcode_400004.png #
@@ -24,3 +24,4 @@ PRD-601 600001 OIL-750 Extra Virgin Olive Oil 750ml count 11.99 0.5995 0.00 20 b
 PRD-602 600002 SUGAR-2K Pure Cane Granulated Sugar 2kg weight 3.60 0.00 0.00 50 barcodes/barcode_600002.png #
 PRD-603 600003 SALT-1K Iodized Table Salt 1kg weight 1.10 0.00 0.00 75 barcodes/barcode_600003.png #
 SP 400006 SP Sprite l 50.00 2.50 0.00 98 barcodes/barcode_400006.png #
+CA001 500005 CA001 Car count 500.00 25.00 5.20 100 barcodes/barcode_500005.png #

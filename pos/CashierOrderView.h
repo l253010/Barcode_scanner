@@ -30,10 +30,15 @@ public:
     void resetOrder();
     void addProductToOrder(const ProductInfo& product, int quantity = 1);
     const std::vector<OrderItem>& getCartItems() const { return m_cartItems; }
+    void setCurrentSection(int index);
+    int  currentSection() const;
+    void refreshCatalogQuickAdd();
+    void refreshDiscountSummary();
 
 signals:
     void billGenerated(const BillInfo& bill);
     void inspectProductRequested(const std::string& barcode);
+    void sectionChanged(int index);
 
 public slots:
     void refreshExistingOrders();
@@ -108,6 +113,8 @@ private:
     QTableWidget* m_cartTable{nullptr};
     QLabel*       m_subtotalLabel{nullptr};
     QLabel*       m_discountLabel{nullptr};
+    QLabel*       m_promoDiscountLabel{nullptr};
+    QLabel*       m_promoBannerLabel{nullptr};
     QLabel*       m_taxLabel{nullptr};
     QLabel*       m_totalPayableLabel{nullptr};
     QLabel*       m_holdCountLabel{nullptr};

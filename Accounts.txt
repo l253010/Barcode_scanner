@@ -1,0 +1,3 @@
+manager|admin123|Manager|Store Manager
+cashier|cash123|Cashier|Ali (Counter 01)
+cashier2|cash456|Cashier|Sara (Counter 02)

@@ -109,6 +109,9 @@ public:
     virtual BillInfo generateBill(const std::string& customerName,
                                   const std::string& customerContact,
                                   const std::vector<OrderItem>& items) = 0;
+    virtual double getSeasonalDiscountPercent() const { return 0.0; }
+    virtual double getSpecialDiscountPercent() const { return 0.0; }
+    virtual std::string getActiveSeasonName() const { return ""; }
 };
 
 class ICameraScannerService {
